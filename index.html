@@ -219,35 +219,73 @@
 
   /* ---------- celular (fica no fim para valer sobre as regras acima) ---------- */
   @media (max-width: 760px), (pointer:coarse) and (max-height: 520px){
-    /* celular: cabeçalho enxuto, o resto vai para a gaveta */
-    .desk-only, .logo { display:none !important; }
-    #side details.mobile-only { display:block; }
+    .desk-only, .logo, #sideBtn { display:none !important; }
     .btn .d { display:none; } .btn .m { display:inline; }
-    header { flex-wrap:nowrap; gap:6px; padding-left:calc(10px + env(safe-area-inset-left)); padding-right:calc(10px + env(safe-area-inset-right)); }
-    header .btn { padding:9px 11px; white-space:nowrap; }
+    header { flex-wrap:nowrap; gap:6px; padding:8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+             padding-top:calc(8px + env(safe-area-inset-top)); }
+    header .btn { padding:9px 12px; white-space:nowrap; }
     #undoGrp { margin-right:auto; }
-    #sideBtn { display:inline-block; }
-    #side { position:fixed; left:0; top:0; bottom:0; z-index:35; width:min(86vw,340px); transform:translateX(-102%);
-            transition:transform .2s; box-shadow:10px 0 40px rgba(0,0,0,.5); padding-top:calc(10px + env(safe-area-inset-top));
-            padding-bottom:calc(24px + env(safe-area-inset-bottom)); padding-left:calc(12px + env(safe-area-inset-left));
-            overscroll-behavior:contain; font-size:14px; }
-    #side.open { transform:none; }
-    #sideShade.show { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:34; }
-    /* alvos de toque maiores */
-    #side .btn.sm { padding:10px 10px; font-size:14px; min-height:42px; }
-    #side summary { padding:14px 2px 8px; font-size:12px; }
-    .bsw { width:32px; height:32px; flex-basis:32px; border-radius:8px; }
-    #bgSwatches { gap:8px; }
-    .sl input[type=range] { height:28px; }
-    .anchor { grid-template-columns:repeat(3,36px); } .anchor button { width:36px; height:36px; }
+    #undoGrp .btn { width:44px; padding:9px 0; font-size:17px; }
+
+    /* a foto fica sempre em cima; o painel da ferramenta escolhida abre embaixo dela */
+    #body { flex-direction:column; }
+    #wrap { touch-action:none; }
+    #side { display:none; order:2; position:static; width:auto; flex:0 0 auto; max-height:min(40dvh, 330px); overflow-y:auto;
+            border-right:0; border-top:1px solid var(--line); padding:0 12px 10px; font-size:14px; overscroll-behavior:contain;
+            box-shadow:0 -8px 24px rgba(0,0,0,.35); }
+    #side.open { display:block; animation:panelUp .18s ease-out; }
+    #sideHead { display:flex; align-items:center; gap:8px; position:sticky; top:0; z-index:2; background:var(--panel); padding:6px 0 4px; }
+    #sideHead b { font-size:15px; }
+    #sideHead .sp { flex:1; }
+    #sideHead .btn { min-height:34px !important; padding:6px 12px !important; }
+    #counterM { color:var(--muted); font-size:13px; display:none; }
+    #side[data-tab=stories] #counterM { display:inline; }
+    #side details { display:none; border:0; padding:0 0 4px; }
+    #side[data-tab=foto] details[data-tab=foto], #side[data-tab=texto] details[data-tab=texto], #side[data-tab=fundo] details[data-tab=fundo],
+    #side[data-tab=stories] details[data-tab=stories], #side[data-tab=mais] details[data-tab=mais] { display:block; }
+    #side summary { display:none; }
+    #side[data-tab=mais] details + details > summary { display:flex; padding:12px 2px 4px; }
+    #side[data-tab=mais] summary::before { content:none; }
+    #side[data-tab=foto] .tip, #side[data-tab=fundo] .tip, #side[data-tab=mais] .tip:not(#outInfo) { display:none; }
+    #side .sub { margin:8px 0 0; font-size:12px; color:var(--muted); }
+    #side[data-tab=foto] .sub, .anchorRow { display:none !important; }
+    /* botões em uma linha que rola para o lado */
+    #side .btns { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:6px 0; }
+    #side .btns::-webkit-scrollbar { display:none; }
+    #side .btns .btn { flex:1 0 auto; }
+    #side .btn.sm { padding:10px 12px; font-size:14px; min-height:44px; white-space:nowrap; }
+    #side select.btn.sm { flex:1 1 auto; }
+    /* ajustes da foto: escolhe um ajuste nos chips, um controle só embaixo */
+    #slChips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:2px 0 4px; }
+    #slChips::-webkit-scrollbar { display:none; }
+    #slChips button { flex:0 0 auto; border:1px solid var(--line); background:#1f1f29; border-radius:999px; padding:8px 14px; font-size:14px; white-space:nowrap; }
+    #slChips button.on { background:#fff; color:#000; border-color:#fff; }
+    #slChips button.chg::after { content:' •'; color:#ee2a7b; }
+    #photoAdj:not([hidden]) { display:flex; flex-direction:column; }
+    #slChips { order:-2; } #photoAdj .sl { order:-1; }
+    #photoAdj .sl { display:none; margin:4px 0 2px; }
+    #photoAdj .sl.cur { display:block; }
+    #photoAdj.card .sl.cur.nocard { display:none; }
+    .sl label { font-size:13px; }
+    .sl input[type=range] { height:34px; }
+    .chk { min-height:40px; }
+    .bsw { width:36px; height:36px; flex:0 0 36px; border-radius:9px; }
+    #bgSwatches { gap:10px; flex-wrap:nowrap; overflow-x:auto; padding:6px 6px 8px; scrollbar-width:none; }
+    .profFields input { font-size:16px; }
     /* evita o zoom automático do iPhone ao tocar num campo */
     input, select, textarea, .card input[type=text], .card input[type=number], .card select { font-size:16px !important; }
+
+    /* barra de ferramentas */
     #mbar { display:flex; gap:2px; padding:4px 6px calc(4px + env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); }
-    #strip { padding-bottom:8px; min-height:76px; gap:6px; }
+    .mb { position:relative; }
+    .mb.on { background:#272733; }
+    .mb.on::before { content:''; position:absolute; top:-5px; left:30%; right:30%; height:3px; border-radius:3px; background:var(--grad); }
+    #strip { padding-bottom:8px; min-height:72px; gap:6px; }
+    body.panel:not([data-tab=stories]) #strip { display:none; }
     .bar { padding:8px 10px; }
-    #trash { bottom:calc(190px + env(safe-area-inset-bottom)); }
+    #trash { bottom:calc(170px + env(safe-area-inset-bottom)); }
     #toast { top:calc(70px + env(safe-area-inset-top)); }
-    #wrap { touch-action:none; }
+
     /* janelas viram "folhas" que sobem de baixo */
     .modal { align-items:flex-end; padding:0; }
     .modal .card { width:100%; max-height:calc(100dvh - 24px - env(safe-area-inset-top)); border-radius:18px 18px 0 0; border-bottom:0;
@@ -267,26 +305,33 @@
     #vidCanvas, #vidOut { height:min(40vh,360px); }
     .card table, .card tbody, .card tr, .card td { display:block; }
     .card td { border-top:0; padding:2px 0; } .card tr { border-top:1px solid var(--line); padding:8px 0; }
+
     /* editor de texto */
-    .ed-top { padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); }
+    .ed-top { padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right));
+              background:linear-gradient(rgba(0,0,0,.75), transparent); }
+    .ed-bottom { background:linear-gradient(transparent, rgba(0,0,0,.8) 30%); }
     .icon { width:44px; height:44px; }
     .row { justify-content:flex-start; }
     #sizeWrap { left:4px; }
-    .ed-top { background:linear-gradient(rgba(0,0,0,.75), transparent); }
-    .ed-bottom { background:linear-gradient(transparent, rgba(0,0,0,.8) 30%); }
   }
   @keyframes sheet { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
-  @media (max-width: 400px){
-    header .btn { padding:9px 9px; font-size:13.5px; }
-    #sideBtn .sbl { display:none; }
+  @keyframes panelUp { from { transform:translateY(16px); opacity:.5; } to { transform:none; opacity:1; } }
+  @media (max-width: 380px){
+    header .btn { padding:9px 10px; font-size:13.5px; }
     .grp { gap:2px; }
+    .mb { font-size:10px; }
   }
-  /* celular deitado: pouco espaço na altura, a barra de ferramentas sai (tudo continua no ☰) */
+  /* celular deitado: o painel fica ao lado da foto */
   @media (pointer:coarse) and (max-height: 520px) and (orientation: landscape){
-    #mbar { display:none; }
-    #strip { min-height:64px; padding-top:4px; padding-bottom:calc(4px + env(safe-area-inset-bottom)); }
-    header { padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:6px; }
-    #trash { bottom:calc(90px + env(safe-area-inset-bottom)); }
+    #body { flex-direction:row; }
+    #side { max-height:none; width:min(44vw, 360px); flex:0 0 auto; border-top:0; border-left:1px solid var(--line); box-shadow:none;
+            padding-right:calc(12px + env(safe-area-inset-right)); }
+    body.panel:not([data-tab=stories]) #strip { display:flex; }
+    .mb span { display:none; }
+    .mb { padding:4px 2px; }
+    #strip { min-height:60px; padding-top:4px; }
+    header { padding-top:calc(4px + env(safe-area-inset-top)); padding-bottom:4px; }
+    #trash { bottom:calc(110px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -320,7 +365,8 @@
 
 <div id="body">
 <aside id="side">
-  <details open class="mobile-only">
+  <div id="sideHead" class="mobile-only"><b id="sideTitle"></b><span id="counterM"></span><span class="sp"></span><button class="btn sm" id="sideClose">✓ Pronto</button></div>
+  <details open class="mobile-only" data-tab="mais">
     <summary>Projeto</summary>
     <div class="btns">
       <button class="btn sm" data-proxy="scriptBtn">📝 Colar roteiro</button>
@@ -337,7 +383,7 @@
     </div>
   </details>
 
-  <details open>
+  <details open data-tab="stories">
     <summary>Story <span class="count" id="counter"></span></summary>
     <div class="btns">
       <button class="btn sm" id="prevBtn" title="Story anterior (tecla ←)">← Anterior</button>
@@ -357,7 +403,7 @@
     </div>
   </details>
 
-  <details open id="postSec" hidden>
+  <details open id="postSec" data-tab="texto" hidden>
     <summary>Perfil · @</summary>
     <div class="prof">
       <button id="avatarBtn" title="Escolher a foto de perfil"><canvas id="avatarCv" width="112" height="112"></canvas></button>
@@ -378,19 +424,20 @@
     <input type="file" id="avatarFile" accept="image/*" hidden>
   </details>
 
-  <details open id="trioSec" hidden>
+  <details open id="trioSec" data-tab="foto" hidden>
     <summary>Fotos do post</summary>
     <div class="btns" id="trioBtns"></div>
     <div class="tip">Toque num quadro vazio para escolher a foto, ou carregue várias de uma vez: elas entram em ordem. Arraste a foto para enquadrar; zoom com a roda do mouse ou dois dedos. Toque na foto para escrever nela.</div>
   </details>
 
-  <details open id="secFoto">
+  <details open id="secFoto" data-tab="foto">
     <summary>Foto</summary>
     <div class="btns">
       <button class="btn sm" id="slidePhotoBtn">📷 Foto</button>
       <button class="btn sm" id="removePhotoBtn">✕ Tirar foto</button>
     </div>
     <div id="photoAdj">
+      <div id="slChips" class="mobile-only"></div>
       <div class="tip nocard">Arraste a foto na tela para mover. Roda do mouse / pinça = zoom · Shift + roda / dois dedos girando = girar.</div>
       <div class="tip cardonly">Arraste a imagem dentro do quadro para enquadrar. Roda do mouse / pinça = zoom.</div>
       <div class="sub nocard">Enquadramento</div>
@@ -398,7 +445,7 @@
         <button class="btn sm" id="fitContain" title="A foto aparece inteira (pode sobrar borda)">▣ Inteira</button>
         <button class="btn sm" id="fitCover" title="A foto preenche a tela toda (corta as sobras)">⛶ Preencher</button>
       </div>
-      <div class="nocard" style="display:flex;gap:10px;align-items:center;margin:6px 0">
+      <div class="nocard anchorRow" style="display:flex;gap:10px;align-items:center;margin:6px 0">
         <div class="anchor" id="anchor"></div>
         <div class="tip" style="margin:0">Encostar a foto num canto ou borda.<br><button class="btn sm" id="centerBtn" style="margin-top:6px">⊕ Centralizar</button></div>
       </div>
@@ -424,13 +471,13 @@
     </div>
   </details>
 
-  <details open id="secFundo">
+  <details open id="secFundo" data-tab="fundo">
     <summary>Fundo</summary>
     <div id="bgSwatches"></div>
     <div class="tip">Cor usada quando o story não tem foto (ou nas bordas dela).</div>
   </details>
 
-  <details open>
+  <details open data-tab="texto">
     <summary>Texto</summary>
     <div class="btns">
       <button class="btn sm" id="addBtn">Aa Novo texto</button>
@@ -440,7 +487,7 @@
     <div class="tip">Toque na tela para escrever; toque num texto para editar. Arraste até a lixeira para apagar.</div>
   </details>
 
-  <details open>
+  <details open data-tab="mais">
     <summary>Salvar imagem</summary>
     <div class="sub" style="margin-top:4px">Arquivo</div>
     <div class="btns">
@@ -478,12 +525,12 @@
 </div>
 <div id="strip"></div>
 <nav id="mbar" aria-label="Ferramentas">
-  <button class="mb" id="mbPhoto"><b>📷</b><span>Foto</span></button>
-  <button class="mb" id="mbText"><b class="aa">Aa</b><span>Texto</span></button>
+  <button class="mb" data-tab="foto"><b>📷</b><span>Foto</span></button>
+  <button class="mb" data-tab="texto"><b class="aa">Aa</b><span>Texto</span></button>
   <button class="mb" id="mbStyle"><b>🎨</b><span>Estilos</span></button>
-  <button class="mb" id="mbBg"><b>◐</b><span>Fundo</span></button>
-  <button class="mb" id="mbScript"><b>📝</b><span>Roteiro</span></button>
-  <button class="mb" id="mbMore"><b>☰</b><span>Mais</span></button>
+  <button class="mb" data-tab="fundo"><b>◐</b><span>Fundo</span></button>
+  <button class="mb" data-tab="stories"><b>▦</b><span>Stories</span></button>
+  <button class="mb" data-tab="mais"><b>⋯</b><span>Mais</span></button>
 </nav>
 
 <div id="trash">
@@ -1267,7 +1314,8 @@
   let lastOutFmt = null;
   function updateUI(){
     const sl = S();
-    $('#counter').textContent = `${cur+1} de ${slides.length}`;
+    $('#counter').textContent = $('#counterM').textContent = `${cur+1} de ${slides.length}`;
+    try { markChips(); } catch {}
     if ($('#formatM').value !== format){ $('#formatM').value = format; }
     if (lastOutFmt !== format){ lastOutFmt = format; syncOutUI(); }
     $('#slidePhotoBtn').textContent = sl.img ? '🔄 Trocar foto' : '📷 Carregar foto';
@@ -1504,7 +1552,45 @@
 
   // ----- painel lateral (gaveta no celular) / navegação -----
   const side = $('#side'), shade = $('#sideShade');
-  const toggleSide = open => { side.classList.toggle('open', open); shade.classList.toggle('show', open); };
+  // No celular o painel não é mais gaveta: cada ferramenta da barra de baixo abre a sua parte embaixo da foto.
+  const mobileMQ = matchMedia('(max-width: 760px), (pointer:coarse) and (max-height: 520px)');
+  const TAB_TITLES = { foto:'Foto', texto:'Texto', fundo:'Fundo', stories:'Stories', mais:'Mais opções' };
+  let tab = null;
+  function setTab(t){
+    tab = t || null;
+    side.dataset.tab = document.body.dataset.tab = tab || '';
+    side.classList.toggle('open', !!tab); document.body.classList.toggle('panel', !!tab);
+    $$('.mb[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    if (tab){ $$('#side details').forEach(d => d.open = true); $('#sideTitle').textContent = TAB_TITLES[tab]; side.scrollTop = 0; }
+    requestAnimationFrame(fit);
+  }
+  const toggleSide = open => {
+    if (mobileMQ.matches){ setTab(open ? 'mais' : null); return; }
+    side.classList.toggle('open', open); shade.classList.toggle('show', open);
+  };
+  mobileMQ.addEventListener?.('change', () => { setTab(null); shade.classList.remove('show'); });
+  $('#sideClose').onclick = () => setTab(null);
+  $$('.mb[data-tab]').forEach(b => b.onclick = () => {
+    const t = b.dataset.tab;
+    if (tab === t){ setTab(null); return; }
+    setTab(t);
+    if (t === 'foto' && !S().img && !isTrio(S())) fileOne.click();
+  });
+  $('#mbStyle').onclick = () => $('#styleBtn').click();
+  // ajustes da foto no celular: um chip por ajuste e um controle só
+  const slChips = $('#slChips'), sls = $$('#photoAdj .sl');
+  const SL_NAMES = ['Zoom', 'Girar', 'Brilho', 'Contraste', 'Saturação', 'Escurecer'];
+  const SL_DEF = { zoomR:1, rotR:0, briR:1, conR:1, satR:1, darkR:0 };
+  sls.forEach((sl, i) => {
+    const c = document.createElement('button'); c.textContent = SL_NAMES[i] || sl.querySelector('label').firstChild.textContent.trim();
+    if (sl.classList.contains('nocard')) c.classList.add('nocard');
+    c.onclick = () => { sls.forEach(x => x.classList.toggle('cur', x === sl)); $$('#slChips button').forEach(x => x.classList.toggle('on', x === c)); };
+    slChips.append(c);
+  });
+  sls[0].classList.add('cur'); slChips.firstChild.classList.add('on');
+  function markChips(){
+    sls.forEach((sl, i) => { const r = sl.querySelector('input'); slChips.children[i].classList.toggle('chg', Math.abs(+r.value - (SL_DEF[r.id] ?? +r.value)) > 1e-3); });
+  }
   $('#sideBtn').onclick = () => toggleSide(!side.classList.contains('open'));
   shade.onclick = () => toggleSide(false);
   $('#prevBtn').onclick = () => go(cur - 1);
@@ -1512,19 +1598,6 @@
   $('#newSlideBtn').onclick = () => addSlide();
   // botões da seção "Projeto" (só no celular) repetem os do cabeçalho
   $$('[data-proxy]').forEach(b => b.onclick = () => { toggleSide(false); $('#' + b.dataset.proxy).click(); });
-  // ----- barra de ferramentas inferior (celular) -----
-  const openSideAt = sec => {
-    toggleSide(true);
-    if (!sec){ side.scrollTop = 0; return; }
-    sec.open = true;
-    requestAnimationFrame(() => side.scrollTo({ top: sec.offsetTop - 8, behavior: 'smooth' }));
-  };
-  $('#mbPhoto').onclick = () => S().img || isTrio(S()) ? openSideAt(isTrio(S()) ? $('#trioSec') : $('#secFoto')) : fileOne.click();
-  $('#mbText').onclick = () => $('#addBtn').click();
-  $('#mbStyle').onclick = () => $('#styleBtn').click();
-  $('#mbBg').onclick = () => openSideAt($('#secFundo'));
-  $('#mbScript').onclick = () => $('#scriptBtn').click();
-  $('#mbMore').onclick = () => openSideAt(null);
   const formatM = $('#formatM'); formatM.innerHTML = $('#format').innerHTML;
   formatM.onchange = e => { toggleSide(false); $('#format').value = e.target.value; $('#format').dispatchEvent(new Event('change')); };
   addEventListener('dragover', e => e.preventDefault());

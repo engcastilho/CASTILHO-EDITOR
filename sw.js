@@ -1,6 +1,6 @@
 // Service worker: deixa o editor abrir sem internet depois da primeira visita.
 // A página é buscada na rede primeiro (para receber atualizações); sem rede, usa a cópia guardada.
-const CACHE = 'texto-na-foto-v1';
+const CACHE = 'texto-na-foto-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
