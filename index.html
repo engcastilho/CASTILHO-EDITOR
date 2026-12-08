@@ -1,0 +1,3168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#16161d">
+<meta name="description" content="Editor de texto em fotos para Stories, Feed e Reels do Instagram — funciona no celular e no computador.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Texto na Foto">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Texto na Foto — editor de Stories</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Courgette&family=Inter:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@500;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0b0f; --panel:#16161d; --line:#2a2a35; --txt:#f4f4f6; --muted:#9a9aa8;
+          --grad: linear-gradient(45deg,#f9a33a,#ee2a7b 45%,#8a3ab9); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; }
+  body { height:100dvh; display:flex; flex-direction:column; background:var(--bg); color:var(--txt);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; user-select:none; }
+  button, select { font:inherit; color:inherit; cursor:pointer; }
+
+  header { display:flex; align-items:center; gap:8px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top));
+           border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  .logo { font-weight:800; margin-right:auto; display:flex; align-items:center; gap:8px; }
+  .logo i { width:22px; height:22px; border-radius:7px; background:var(--grad); display:inline-block; }
+  .btn { border:1px solid var(--line); background:#1f1f29; border-radius:10px; padding:8px 12px; font-size:14px; }
+  .btn:hover { background:#272733; }
+  .btn.primary { background:var(--grad); border:0; font-weight:700; }
+  .btn.sm { padding:6px 10px; font-size:13px; border-radius:8px; }
+  .btn.danger:hover { background:#5a1d1d; }
+  .btn[disabled] { opacity:.35; cursor:not-allowed; }
+  select.btn { appearance:auto; }
+  .grp { display:flex; gap:4px; }
+
+  #wrap { flex:1; min-height:0; position:relative; display:grid; place-items:center; }
+  #stage { touch-action:none; border-radius:6px; box-shadow:0 10px 40px rgba(0,0,0,.6); cursor:text; outline:1px solid #26262f; }
+  #tapHint { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none; font-size:14px;
+             background:rgba(0,0,0,.45); color:rgba(255,255,255,.85); padding:8px 14px; border-radius:999px; text-align:center; }
+  #note { position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:2; max-width:min(92%,520px);
+          background:rgba(20,20,28,.92); color:#ffd60a; border:1px solid #4a4220; border-radius:999px; padding:6px 14px;
+          font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #note:hover { background:#2a2a1a; }
+
+  .bar { display:flex; align-items:center; gap:8px; padding:7px 12px; border-top:1px solid var(--line); background:var(--panel);
+         overflow-x:auto; white-space:nowrap; font-size:13px; scrollbar-width:thin; min-height:46px; }
+  .bar .sp { flex:1; }
+  #counter, #pickCount { font-weight:700; }
+  #pickbar { background:#2a1424; }
+  .lbl { color:var(--muted); }
+  #bgSwatches { display:flex; gap:5px; align-items:center; }
+  .bsw { width:22px; height:22px; flex:0 0 22px; border-radius:6px; border:1px solid rgba(255,255,255,.35); padding:0; position:relative; overflow:hidden; }
+  .bsw.on { outline:2px solid #fff; outline-offset:2px; }
+  .bsw.custom { background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); }
+  .bsw.custom input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+
+  #strip { display:flex; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:var(--panel);
+           overflow-x:auto; align-items:center; min-height:86px; border-top:1px solid var(--line); }
+  .thumb { position:relative; border:2px solid transparent; border-radius:8px; padding:0; background:none; flex:0 0 auto; line-height:0; }
+  .thumb canvas { border-radius:6px; display:block; }
+  .thumb.on { border-color:#ee2a7b; }
+  .thumb span { position:absolute; left:3px; top:3px; background:rgba(0,0,0,.65); font-size:10px; line-height:1; padding:2px 4px; border-radius:4px; }
+  .thumb.needs::after { content:'📷'; position:absolute; right:3px; bottom:3px; font-size:11px; line-height:1; }
+  .thumb.add { width:40px; height:64px; border:2px dashed var(--line); font-size:22px; color:var(--muted); line-height:1; }
+  #strip.picking .thumb:not(.add)::before { content:''; position:absolute; right:4px; top:4px; width:16px; height:16px; border:2px solid #fff;
+           border-radius:50%; background:rgba(0,0,0,.4); z-index:1; line-height:16px; font-size:11px; text-align:center; font-weight:800; }
+  #strip.picking .thumb.picked::before { content:'✓'; background:#ee2a7b; border-color:#ee2a7b; }
+  #strip.picking .thumb.picked canvas { opacity:.75; }
+
+  #trash { position:fixed; left:50%; bottom:calc(150px + env(safe-area-inset-bottom)); width:56px; height:56px; margin-left:-28px;
+           border-radius:50%; border:2px solid rgba(255,255,255,.85); background:rgba(0,0,0,.45); display:grid; place-items:center;
+           opacity:0; pointer-events:none; transition:transform .15s, opacity .15s, background .15s; z-index:15; }
+  #trash.show { opacity:1; }
+  #trash.hot { transform:scale(1.25); background:#ff3b30; border-color:#ff3b30; }
+  #toast { position:fixed; left:50%; top:80px; transform:translateX(-50%) translateY(-10px); background:rgba(30,30,40,.96);
+           padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; z-index:60;
+           border:1px solid var(--line); max-width:90vw; text-align:center; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ---------- painel lateral ---------- */
+  #body { flex:1; min-height:0; display:flex; }
+  #side { width:276px; flex:0 0 276px; overflow-y:auto; background:var(--panel); border-right:1px solid var(--line);
+          padding:6px 12px 18px; font-size:13px; scrollbar-width:thin; }
+  #side details { border-bottom:1px solid var(--line); padding:2px 0 10px; }
+  #side summary { cursor:pointer; font-weight:700; font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+                  padding:10px 2px 6px; list-style:none; display:flex; align-items:center; gap:6px; }
+  #side summary::-webkit-details-marker { display:none; }
+  #side summary::before { content:'▸'; transition:transform .15s; }
+  #side details[open] > summary::before { transform:rotate(90deg); }
+  #side summary .count { margin-left:auto; color:var(--txt); text-transform:none; letter-spacing:0; font-size:13px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .btns .btn { flex:1 1 auto; }
+  .btn.on { background:#fff; color:#000; border-color:#fff; }
+  .sub { font-weight:600; margin:12px 0 2px; }
+  .sl { margin:8px 0; }
+  .sl label { display:flex; justify-content:space-between; color:var(--muted); margin-bottom:2px; }
+  .sl label b { color:var(--txt); font-weight:600; }
+  .sl input[type=range] { width:100%; accent-color:#ee2a7b; margin:0; }
+  .anchor { display:grid; grid-template-columns:repeat(3,28px); gap:3px; flex:0 0 auto; }
+  .anchor button { width:28px; height:28px; border-radius:6px; border:1px solid var(--line); background:#1f1f29; padding:0; font-size:12px; }
+  .anchor button:hover { background:#2d2d3a; }
+  .tip { color:var(--muted); font-size:12px; line-height:1.45; margin:4px 0; }
+  .chk { display:flex; gap:8px; align-items:center; margin:8px 0; cursor:pointer; }
+  #bgSwatches { flex-wrap:wrap; margin:6px 0; }
+  /* modelo Post (cartão com perfil) */
+  .prof { display:flex; gap:10px; align-items:center; margin:8px 0; }
+  #avatarBtn { width:56px; height:56px; flex:0 0 56px; border-radius:50%; padding:0; border:2px dashed var(--line); background:#1f1f29; overflow:hidden; cursor:pointer; }
+  #avatarBtn canvas { width:100%; height:100%; display:block; }
+  .profFields { flex:1; display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .profFields input { width:100%; box-sizing:border-box; background:#0f0f15; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 9px; font:inherit; }
+  #photoAdj.card .nocard { display:none !important; }
+  #postSec.signmode #avatarBtn, #postSec.signmode #pName, #postSec.signmode .cardonlyP { display:none !important; }
+  #postSec:not(.signmode) .signonlyP { display:none !important; }
+  #postSec.revmode #avatarBtn, #postSec.revmode #pVerLbl, #postSec.revmode .postTipP { display:none !important; }
+  #postSec:not(.revmode) .revonlyP { display:none !important; }
+  #photoAdj:not(.card) .cardonly { display:none !important; }
+  #sideBtn { display:none; }
+  #sideShade { display:none; }
+  .mobile-only { display:none; }
+  .btn .m { display:none; }
+  /* barra de ferramentas inferior (só no celular) */
+  #mbar { display:none; }
+  .mb { flex:1 1 0; min-width:0; border:0; background:none; color:var(--txt); display:flex; flex-direction:column; align-items:center;
+        justify-content:center; gap:2px; padding:6px 2px; border-radius:12px; font-size:11px; line-height:1.1; }
+  .mb b { font-size:20px; line-height:1; font-weight:400; }
+  .mb b.aa { font-weight:800; font-size:18px; font-family:Georgia, serif; }
+  .mb:active { background:#272733; }
+
+
+  /* ---------- modo de edição de texto ---------- */
+  #editor { position:fixed; inset:0; background:rgba(0,0,0,.62); display:none; flex-direction:column; z-index:20; }
+  #editor.open { display:flex; }
+  #pv { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .ed-top { position:relative; z-index:2; display:flex; align-items:center; gap:10px; padding:12px; padding-top:calc(12px + env(safe-area-inset-top)); }
+  .ed-top .sp { flex:1; }
+  .icon { width:40px; height:40px; border-radius:50%; border:0; background:rgba(255,255,255,.14); display:grid; place-items:center; color:#fff; }
+  .icon:hover { background:rgba(255,255,255,.24); }
+  .icon.on { background:rgba(255,255,255,.9); }
+  .gico { width:22px; height:22px; border-radius:50%; border:2px solid #fff; background:linear-gradient(45deg,#f9a33a,#ee2a7b,#8a3ab9); }
+  .done { border:0; background:none; font-weight:700; font-size:17px; padding:8px 6px; }
+  .bgicon { width:22px; height:22px; border-radius:5px; display:grid; place-items:center; font-weight:800; font-size:14px; border:2px solid #fff; }
+  .bgicon.m1 { background:#fff; color:#000; }
+  .bgicon.m2 { background:rgba(255,255,255,.45); }
+  #ed-mid { flex:1; min-height:0; position:relative; z-index:1; display:flex; align-items:center; justify-content:center; }
+  #ta { background:transparent; border:0; outline:none; resize:none; margin:0; color:transparent; caret-color:#fff;
+        overflow:hidden; white-space:pre-wrap; overflow-wrap:break-word; user-select:text; max-height:100%; }
+  #ta::placeholder { color:rgba(255,255,255,.55); }
+  #ta::selection { background:rgba(90,160,255,.4); color:transparent; }
+  #sizeWrap { position:absolute; left:10px; top:50%; width:36px; height:230px; transform:translateY(-50%); z-index:3; }
+  #size { position:absolute; left:50%; top:50%; width:230px; transform:translate(-50%,-50%) rotate(-90deg); accent-color:#fff; }
+  .ed-bottom { position:relative; z-index:2; display:flex; flex-direction:column; gap:12px; padding:10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .row { display:flex; gap:8px; justify-content:center; align-items:center; overflow-x:auto; padding:3px; scrollbar-width:none; }
+  .chip { border:0; border-radius:999px; padding:7px 15px; background:rgba(255,255,255,.16); font-size:15px; white-space:nowrap; }
+  .chip.on { background:#fff; color:#000; }
+  .sw { width:30px; height:30px; flex:0 0 30px; border-radius:50%; border:2px solid #fff; padding:0; }
+  .sw.on { outline:3px solid #fff; outline-offset:2px; }
+  .sw.custom { background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red); position:relative; overflow:hidden; }
+  .sw.custom input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .slot { border:0; border-radius:999px; padding:4px 12px 4px 4px; background:rgba(255,255,255,.16); display:flex; align-items:center; gap:6px; font-size:14px; white-space:nowrap; }
+  .slot i { width:24px; height:24px; border-radius:50%; border:2px solid #fff; display:inline-block; }
+  .slot.on { background:#fff; color:#000; }
+  .slot.on i { border-color:#000; }
+  .vsep { width:1px; height:24px; background:rgba(255,255,255,.3); flex:0 0 1px; }
+  #spanRow { min-height:30px; flex-wrap:wrap; }
+  .spanTip { font-size:13px; color:rgba(255,255,255,.75); text-align:center; }
+  .spanTip.on { color:#fff; font-weight:700; background:rgba(90,160,255,.35); padding:5px 12px; border-radius:999px; }
+  .chip.sm { padding:5px 12px; font-size:13px; }
+
+  /* ---------- janelas ---------- */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:40; padding:16px; }
+  .modal.open { display:flex; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; width:min(780px,100%); max-height:100%; overflow:auto; padding:16px 18px; user-select:text; }
+  .card-h { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .card-h b { font-size:18px; flex:1; }
+  .x { border:0; background:none; font-size:20px; color:var(--muted); }
+  .card textarea { width:100%; min-height:240px; background:#0f0f15; color:var(--txt); border:1px solid var(--line); border-radius:10px;
+                   padding:10px; font:13px/1.5 ui-monospace, Consolas, monospace; resize:vertical; }
+  .muted { color:var(--muted); font-size:13.5px; line-height:1.5; }
+  .row-l { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .row-l .sp { flex:1; }
+  .card h3 { margin:20px 0 6px; font-size:15px; }
+  .card pre { background:#0f0f15; border:1px solid var(--line); border-radius:10px; padding:10px; white-space:pre-wrap; font:12.5px/1.5 ui-monospace, Consolas, monospace; margin:0; max-height:260px; overflow:auto; }
+  .card table { border-collapse:collapse; font-size:13px; width:100%; }
+  .card td { border-top:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+  .card td:first-child { font-weight:700; white-space:nowrap; }
+  .card input[type=text], .card input[type=number], .card select { background:#0f0f15; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:14px; }
+  .card a { color:#ff7ab0; }
+  .card ul { margin:4px 0; padding-left:20px; font-size:13.5px; line-height:1.7; }
+  #scriptInfo { font-size:13px; color:#7ee08a; }
+  .tplgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:12px; margin-top:12px; }
+  .tpl { border:2px solid transparent; background:#0f0f15; border-radius:12px; padding:6px; display:flex; flex-direction:column; align-items:center; gap:6px; font-size:12.5px; text-align:center; }
+  .tpl canvas { border-radius:6px; }
+  .tpl.on { border-color:#ee2a7b; }
+  .tplsec { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:16px; }
+  .tplsec span { font-weight:400; text-transform:none; letter-spacing:0; }
+  #tplHint { min-height:20px; margin-top:12px; }
+  .tplfoot { position:sticky; bottom:-16px; background:var(--panel); padding:10px 0 4px; border-top:1px solid var(--line); margin-top:10px; }
+  .vgrid { display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; }
+  .vopts { flex:1; min-width:250px; display:flex; flex-direction:column; gap:10px; font-size:14px; }
+  .vopts > label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .vopts input[type=number] { width:72px; }
+  .vprev { flex:0 0 auto; margin:0 auto; display:grid; place-items:center; }
+  #vidCanvas, #vidOut { height:min(52vh,420px); width:auto; max-width:100%; border-radius:8px; background:#000; display:block; }
+  .vprog { height:6px; background:#0f0f15; border-radius:99px; overflow:hidden; }
+  #vBar { height:100%; width:0; background:var(--grad); transition:width .2s linear; }
+  .vaudio { border:1px solid #2a2a35; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .vaudio .vrow { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .vaudio #aName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%; font-size:12px; }
+  #aOpts { display:flex; flex-direction:column; gap:8px; }
+  #aOpts[hidden] { display:none !important; }
+  #aOpts > label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .vrange { display:flex; align-items:center; gap:6px; } .vrange input { width:120px; } #aVolV { width:38px; text-align:right; font-size:12px; }
+
+  /* ---------- celular (fica no fim para valer sobre as regras acima) ---------- */
+  @media (max-width: 760px), (pointer:coarse) and (max-height: 520px){
+    /* celular: cabeçalho enxuto, o resto vai para a gaveta */
+    .desk-only, .logo { display:none !important; }
+    #side details.mobile-only { display:block; }
+    .btn .d { display:none; } .btn .m { display:inline; }
+    header { flex-wrap:nowrap; gap:6px; padding-left:calc(10px + env(safe-area-inset-left)); padding-right:calc(10px + env(safe-area-inset-right)); }
+    header .btn { padding:9px 11px; white-space:nowrap; }
+    #undoGrp { margin-right:auto; }
+    #sideBtn { display:inline-block; }
+    #side { position:fixed; left:0; top:0; bottom:0; z-index:35; width:min(86vw,340px); transform:translateX(-102%);
+            transition:transform .2s; box-shadow:10px 0 40px rgba(0,0,0,.5); padding-top:calc(10px + env(safe-area-inset-top));
+            padding-bottom:calc(24px + env(safe-area-inset-bottom)); padding-left:calc(12px + env(safe-area-inset-left));
+            overscroll-behavior:contain; font-size:14px; }
+    #side.open { transform:none; }
+    #sideShade.show { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:34; }
+    /* alvos de toque maiores */
+    #side .btn.sm { padding:10px 10px; font-size:14px; min-height:42px; }
+    #side summary { padding:14px 2px 8px; font-size:12px; }
+    .bsw { width:32px; height:32px; flex-basis:32px; border-radius:8px; }
+    #bgSwatches { gap:8px; }
+    .sl input[type=range] { height:28px; }
+    .anchor { grid-template-columns:repeat(3,36px); } .anchor button { width:36px; height:36px; }
+    /* evita o zoom automático do iPhone ao tocar num campo */
+    input, select, textarea, .card input[type=text], .card input[type=number], .card select { font-size:16px !important; }
+    #mbar { display:flex; gap:2px; padding:4px 6px calc(4px + env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--line); }
+    #strip { padding-bottom:8px; min-height:76px; gap:6px; }
+    .bar { padding:8px 10px; }
+    #trash { bottom:calc(190px + env(safe-area-inset-bottom)); }
+    #toast { top:calc(70px + env(safe-area-inset-top)); }
+    #wrap { touch-action:none; }
+    /* janelas viram "folhas" que sobem de baixo */
+    .modal { align-items:flex-end; padding:0; }
+    .modal .card { width:100%; max-height:calc(100dvh - 24px - env(safe-area-inset-top)); border-radius:18px 18px 0 0; border-bottom:0;
+                   padding:0 14px calc(16px + env(safe-area-inset-bottom)); animation:sheet .22s ease-out; overscroll-behavior:contain; }
+    .modal .card-h { position:sticky; top:0; z-index:3; background:var(--panel); padding:14px 0 8px; margin-bottom:4px; }
+    .modal .card-h::before { content:''; position:absolute; left:50%; top:5px; width:40px; height:4px; margin-left:-20px; border-radius:9px; background:#3a3a46; }
+    .modal .card-h b { font-size:17px; }
+    .x { width:40px; height:40px; font-size:22px; }
+    .card select, .card input[type=text] { max-width:100%; min-width:0 !important; }
+    .modal .row-l .btn { padding:11px 14px; }
+    .tplgrid { grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px; }
+    .tplfoot { bottom:calc(-16px - env(safe-area-inset-bottom)); padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+    .tplfoot .btn { flex:1 1 auto; }
+    #tplHint { flex:1 1 100%; }
+    .vgrid { flex-direction:column-reverse; }
+    .vopts { min-width:0; }
+    #vidCanvas, #vidOut { height:min(40vh,360px); }
+    .card table, .card tbody, .card tr, .card td { display:block; }
+    .card td { border-top:0; padding:2px 0; } .card tr { border-top:1px solid var(--line); padding:8px 0; }
+    /* editor de texto */
+    .ed-top { padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); }
+    .icon { width:44px; height:44px; }
+    .row { justify-content:flex-start; }
+    #sizeWrap { left:4px; }
+    .ed-top { background:linear-gradient(rgba(0,0,0,.75), transparent); }
+    .ed-bottom { background:linear-gradient(transparent, rgba(0,0,0,.8) 30%); }
+  }
+  @keyframes sheet { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
+  @media (max-width: 400px){
+    header .btn { padding:9px 9px; font-size:13.5px; }
+    #sideBtn .sbl { display:none; }
+    .grp { gap:2px; }
+  }
+  /* celular deitado: pouco espaço na altura, a barra de ferramentas sai (tudo continua no ☰) */
+  @media (pointer:coarse) and (max-height: 520px) and (orientation: landscape){
+    #mbar { display:none; }
+    #strip { min-height:64px; padding-top:4px; padding-bottom:calc(4px + env(safe-area-inset-bottom)); }
+    header { padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:6px; }
+    #trash { bottom:calc(90px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="btn" id="sideBtn" aria-label="Opções">☰<span class="sbl"> Opções</span></button>
+  <div class="logo"><i></i>Texto na Foto</div>
+  <div class="grp" id="undoGrp">
+    <button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)">↶</button>
+    <button class="btn" id="redoBtn" title="Refazer (Ctrl+Y)">↷</button>
+  </div>
+  <button class="btn desk-only" id="scriptBtn" title="Colar um roteiro pronto e criar os stories automaticamente">📝 Colar roteiro</button>
+  <button class="btn desk-only" id="styleBtn" title="Aplicar um estilo automático aos stories">🎨 Estilos</button>
+  <button class="btn desk-only" id="manualBtn">📖 Manual / prompt IA</button>
+  <select class="btn desk-only" id="format" title="Formato de todos os stories">
+    <option value="story">Stories 9:16</option>
+    <option value="feed">Feed 4:5</option>
+    <option value="retrato">Feed 3:4</option>
+    <option value="square">Quadrado 1:1</option>
+    <option value="original">Original da foto</option>
+  </select>
+  <button class="btn desk-only" id="photosBtn" title="Escolha várias fotos de uma vez: elas preenchem este story e os seguintes, em ordem">🖼 Várias fotos</button>
+  <button class="btn desk-only" id="videoBtn" title="Exportar os stories como vídeo, com transição entre eles">🎬 Vídeo</button>
+  <button class="btn primary" id="saveBtn" title="Salvar esta imagem (formato e tamanho em Opções → Salvar imagem)">⬇ <span class="d">Salvar este</span><span class="m">Este</span></button>
+  <button class="btn primary" id="saveAllBtn" title="Salvar todos os stories">⬇ <span class="d">Salvar todos</span><span class="m">Todos</span></button>
+  <button class="btn desk-only" id="newBtn" title="Começar um projeto do zero">Novo</button>
+  <input type="file" id="fileOne" accept="image/*" hidden>
+  <input type="file" id="fileMany" accept="image/*" multiple hidden>
+</header>
+
+<div id="body">
+<aside id="side">
+  <details open class="mobile-only">
+    <summary>Projeto</summary>
+    <div class="btns">
+      <button class="btn sm" data-proxy="scriptBtn">📝 Colar roteiro</button>
+      <button class="btn sm" data-proxy="styleBtn">🎨 Estilos</button>
+    </div>
+    <div class="btns"><button class="btn sm" data-proxy="manualBtn">📖 Manual / prompt para IA</button></div>
+    <div class="btns">
+      <select class="btn sm" id="formatM" title="Formato de todos os stories"></select>
+      <button class="btn sm" data-proxy="photosBtn">🖼 Várias fotos</button>
+    </div>
+    <div class="btns">
+      <button class="btn sm" data-proxy="videoBtn">🎬 Exportar vídeo</button>
+      <button class="btn sm" data-proxy="newBtn">Novo projeto</button>
+    </div>
+  </details>
+
+  <details open>
+    <summary>Story <span class="count" id="counter"></span></summary>
+    <div class="btns">
+      <button class="btn sm" id="prevBtn" title="Story anterior (tecla ←)">← Anterior</button>
+      <button class="btn sm" id="nextBtn" title="Próximo story (tecla →)">Próximo →</button>
+    </div>
+    <div class="btns">
+      <button class="btn sm" id="newSlideBtn" title="Novo story depois deste">＋ Novo</button>
+      <button class="btn sm" id="dupBtn">⧉ Duplicar</button>
+      <button class="btn sm danger" id="delSlideBtn">🗑 Excluir</button>
+    </div>
+    <div class="btns">
+      <button class="btn sm" id="leftBtn" title="Mover este story uma posição para a esquerda">◀ Mover</button>
+      <button class="btn sm" id="rightBtn" title="Mover este story uma posição para a direita">Mover ▶</button>
+    </div>
+    <div class="btns">
+      <button class="btn sm" id="pickBtn" title="Selecionar vários stories (ou Ctrl/Shift + clique nas miniaturas)">☑ Selecionar vários stories</button>
+    </div>
+  </details>
+
+  <details open id="postSec" hidden>
+    <summary>Perfil · @</summary>
+    <div class="prof">
+      <button id="avatarBtn" title="Escolher a foto de perfil"><canvas id="avatarCv" width="112" height="112"></canvas></button>
+      <div class="profFields">
+        <input id="pName" placeholder="Nome" maxlength="40" autocomplete="off">
+        <input id="pHandle" placeholder="@perfil" maxlength="30" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <label class="chk cardonlyP" id="pVerLbl"><input type="checkbox" id="pVerified"> Selo de verificado ✔</label>
+    <div class="btns">
+      <button class="btn sm" id="themeLight" title="Cartão branco com letra preta">☀ Claro</button>
+      <button class="btn sm" id="themeDark" title="Cartão preto com letra branca">☾ Escuro</button>
+    </div>
+    <label class="chk cardonlyP"><input type="checkbox" id="pImgSlot"> Espaço para imagem neste card</label>
+    <div class="tip signonlyP">O @ aparece embaixo da frase em todos os cards do modelo Destaque. Para colorir um trecho: toque no texto, selecione as palavras e escolha a cor.</div>
+    <div class="tip cardonlyP postTipP">Perfil e tema valem para todos os cards. Para a imagem: toque no espaço tracejado, arraste o arquivo ou copie uma imagem e cole aqui (Ctrl+V).</div>
+    <div class="tip revonlyP">Modelo Revista: o nome (ou o @, se o nome estiver vazio) aparece no rodapé da capa. A capa é o card com "Espaço para imagem" marcado. Toque na foto para trocar e arraste para enquadrar.</div>
+    <input type="file" id="avatarFile" accept="image/*" hidden>
+  </details>
+
+  <details open id="trioSec" hidden>
+    <summary>Fotos do post</summary>
+    <div class="btns" id="trioBtns"></div>
+    <div class="tip">Toque num quadro vazio para escolher a foto, ou carregue várias de uma vez: elas entram em ordem. Arraste a foto para enquadrar; zoom com a roda do mouse ou dois dedos. Toque na foto para escrever nela.</div>
+  </details>
+
+  <details open id="secFoto">
+    <summary>Foto</summary>
+    <div class="btns">
+      <button class="btn sm" id="slidePhotoBtn">📷 Foto</button>
+      <button class="btn sm" id="removePhotoBtn">✕ Tirar foto</button>
+    </div>
+    <div id="photoAdj">
+      <div class="tip nocard">Arraste a foto na tela para mover. Roda do mouse / pinça = zoom · Shift + roda / dois dedos girando = girar.</div>
+      <div class="tip cardonly">Arraste a imagem dentro do quadro para enquadrar. Roda do mouse / pinça = zoom.</div>
+      <div class="sub nocard">Enquadramento</div>
+      <div class="btns nocard">
+        <button class="btn sm" id="fitContain" title="A foto aparece inteira (pode sobrar borda)">▣ Inteira</button>
+        <button class="btn sm" id="fitCover" title="A foto preenche a tela toda (corta as sobras)">⛶ Preencher</button>
+      </div>
+      <div class="nocard" style="display:flex;gap:10px;align-items:center;margin:6px 0">
+        <div class="anchor" id="anchor"></div>
+        <div class="tip" style="margin:0">Encostar a foto num canto ou borda.<br><button class="btn sm" id="centerBtn" style="margin-top:6px">⊕ Centralizar</button></div>
+      </div>
+      <div class="sl"><label>Zoom <b id="zoomV"></b></label><input type="range" id="zoomR" min="0.2" max="5" step="0.01" title="Duplo clique volta a 100%"></div>
+      <div class="sl nocard"><label>Girar <b id="rotV"></b></label><input type="range" id="rotR" min="-180" max="180" step="0.5" title="Duplo clique volta a 0°"></div>
+      <div class="btns nocard">
+        <button class="btn sm" id="rotL90" title="Girar 90° para a esquerda">⟲ 90°</button>
+        <button class="btn sm" id="rotR90" title="Girar 90° para a direita">⟳ 90°</button>
+        <button class="btn sm" id="flipX" title="Espelhar na horizontal">⇋ Espelhar</button>
+        <button class="btn sm" id="flipY" title="Virar de cabeça para baixo">⇅ Virar</button>
+      </div>
+      <div class="sub">Luz e cor</div>
+      <div class="sl"><label>Brilho <b id="briV"></b></label><input type="range" id="briR" min="0.3" max="1.8" step="0.01"></div>
+      <div class="sl"><label>Contraste <b id="conV"></b></label><input type="range" id="conR" min="0.3" max="1.8" step="0.01"></div>
+      <div class="sl"><label>Saturação <b id="satV"></b></label><input type="range" id="satR" min="0" max="2" step="0.01"></div>
+      <div class="sl nocard"><label>Escurecer (ajuda a ler o texto) <b id="darkV"></b></label><input type="range" id="darkR" min="0" max="0.8" step="0.01"></div>
+      <label class="chk" id="blurLbl" title="Preenche as bordas com a própria foto desfocada (senão, usa a cor de fundo)"><input type="checkbox" id="blurChk"> Desfoque da foto nas bordas</label>
+      <div class="btns">
+        <button class="btn sm" id="fitPhotoBtn" title="Volta enquadramento, giro e cores ao original">↺ Redefinir foto</button>
+        <button class="btn sm" id="adjAllBtn" title="Copia enquadramento, luz e cor deste story para todos os stories com foto">⧉ Ajustes p/ todos</button>
+      </div>
+      <div class="tip">Dica: duplo clique numa barra volta ao valor padrão.</div>
+    </div>
+  </details>
+
+  <details open id="secFundo">
+    <summary>Fundo</summary>
+    <div id="bgSwatches"></div>
+    <div class="tip">Cor usada quando o story não tem foto (ou nas bordas dela).</div>
+  </details>
+
+  <details open>
+    <summary>Texto</summary>
+    <div class="btns">
+      <button class="btn sm" id="addBtn">Aa Novo texto</button>
+      <button class="btn sm" id="delTextBtn">🗑 Apagar selecionado</button>
+    </div>
+    <div class="btns"><button class="btn sm" id="clearTextsBtn">🧹 Limpar textos deste story</button></div>
+    <div class="tip">Toque na tela para escrever; toque num texto para editar. Arraste até a lixeira para apagar.</div>
+  </details>
+
+  <details open>
+    <summary>Salvar imagem</summary>
+    <div class="sub" style="margin-top:4px">Arquivo</div>
+    <div class="btns">
+      <button class="btn sm" data-out-type="png" title="Sem perda: letras e cores bem nítidas (recomendado)">PNG · nítido</button>
+      <button class="btn sm" data-out-type="jpg" title="Arquivo mais leve, com um pouco de compressão">JPG · leve</button>
+    </div>
+    <div class="sub">Tamanho</div>
+    <div class="btns">
+      <button class="btn sm" data-out-scale="1" title="Tamanho padrão do Instagram (1080 de largura)">1×</button>
+      <button class="btn sm" data-out-scale="2" title="2160 de largura">2×</button>
+      <button class="btn sm" data-out-scale="3" title="3240 de largura">3×</button>
+      <button class="btn sm" data-out-scale="4" title="4320 de largura: pode ampliar bastante sem aparecer os pixels">4× máx.</button>
+    </div>
+    <div class="tip" id="outInfo"></div>
+    <div class="tip">As letras são redesenhadas no tamanho escolhido (não é a imagem esticada), então quanto maior, mais dá para ampliar sem serrilhar. O Instagram reduz sozinho para o tamanho dele. Fotos não ficam mais nítidas que o arquivo original.</div>
+  </details>
+</aside>
+<div id="sideShade"></div>
+
+<main id="wrap">
+  <canvas id="stage"></canvas>
+  <div id="tapHint"></div>
+  <button id="note" title="Clique para carregar a foto deste story"></button>
+</main>
+</div>
+<div class="bar" id="pickbar" hidden>
+  <span id="pickCount"></span>
+  <button class="btn sm" id="pickAll">Selecionar todos</button>
+  <span class="sp"></span>
+  <button class="btn sm pk" id="pickStyle">🎨 Aplicar estilo</button>
+  <button class="btn sm pk" id="pickTexts">🧹 Apagar textos</button>
+  <button class="btn sm pk" id="pickPhotos">✕ Tirar fotos</button>
+  <button class="btn sm pk danger" id="pickDel">🗑 Excluir stories</button>
+  <button class="btn sm" id="pickCancel">Cancelar</button>
+</div>
+<div id="strip"></div>
+<nav id="mbar" aria-label="Ferramentas">
+  <button class="mb" id="mbPhoto"><b>📷</b><span>Foto</span></button>
+  <button class="mb" id="mbText"><b class="aa">Aa</b><span>Texto</span></button>
+  <button class="mb" id="mbStyle"><b>🎨</b><span>Estilos</span></button>
+  <button class="mb" id="mbBg"><b>◐</b><span>Fundo</span></button>
+  <button class="mb" id="mbScript"><b>📝</b><span>Roteiro</span></button>
+  <button class="mb" id="mbMore"><b>☰</b><span>Mais</span></button>
+</nav>
+
+<div id="trash">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+</div>
+<div id="toast"></div>
+
+<!-- Modo de edição de texto -->
+<div id="editor">
+  <canvas id="pv"></canvas>
+  <div class="ed-top">
+    <button class="icon" id="alignBtn" title="Alinhamento"></button>
+    <button class="icon" id="bgBtn" title="Caixa atrás do texto"><span class="bgicon">A</span></button>
+    <button class="icon" id="shapeBtn" title="Formato da caixa: por linha, bloco ou faixa"></button>
+    <button class="icon" id="gradBtn" title="Degradê: misturar duas cores"><span class="gico"></span></button>
+    <div class="sp"></div>
+    <button class="done" id="doneBtn">Concluir</button>
+  </div>
+  <div id="ed-mid">
+    <div id="sizeWrap" title="Tamanho"><input type="range" id="size" min="0.025" max="0.22" step="0.001"></div>
+    <textarea id="ta" rows="1" spellcheck="false" placeholder="Digite algo…"></textarea>
+  </div>
+  <div class="ed-bottom">
+    <div class="row" id="fonts"></div>
+    <div class="row" id="gradRow">
+      <button class="slot" data-slot="0"><i></i>Cor 1</button>
+      <button class="slot" data-slot="1"><i></i>Cor 2</button>
+      <button class="chip" id="dirBtn" title="Direção do degradê">↔</button>
+      <span class="vsep"></span>
+      <span id="gradPresets" style="display:flex;gap:8px"></span>
+    </div>
+    <div class="row" id="spanRow">
+      <span class="spanTip" id="spanTip"></span>
+      <button class="chip sm" id="spanBold" hidden><b>B</b> Negrito no trecho</button>
+      <button class="chip sm" id="spanClear" hidden>✕ Tirar cor do trecho</button>
+      <button class="chip sm" id="spanAll" hidden>Tirar cores e negritos de trecho</button>
+    </div>
+    <div class="row" id="colors"></div>
+  </div>
+</div>
+
+<!-- Colar roteiro -->
+<div class="modal" id="scriptModal"><div class="card">
+  <div class="card-h"><b>📝 Colar roteiro de stories</b><button class="x" data-close>✕</button></div>
+  <div class="muted">Cole o roteiro aqui (por exemplo, o que o ChatGPT gerou). Cada <b># Story</b> vira um story; uma <b>linha em branco</b> separa textos dentro do mesmo story.
+    Linhas entre <b>[colchetes]</b> definem fonte, cor, fundo etc. <a href="#" id="toManual">Ver formato e prompt pronto para a IA</a></div>
+  <div class="row-l">
+    <select id="exampleSel"><option value="">📚 Carregar um exemplo…</option></select>
+  </div>
+  <textarea id="scriptTa" spellcheck="false" style="margin-top:8px" placeholder="# Story 1&#10;VOCÊ SABIA?&#10;&#10;Um texto de apoio aqui.&#10;&#10;# Story 2&#10;Segundo story..."></textarea>
+  <div class="row-l">
+    <label>Estilo automático: <select id="scriptTpl"></select></label>
+    <span id="scriptInfo"></span>
+  </div>
+  <div class="row-l">
+    <label><input type="radio" name="smode" value="replace" checked> Substituir os atuais</label>
+    <label><input type="radio" name="smode" value="append"> Adicionar ao final</label>
+    <span class="sp"></span>
+    <button class="btn primary" id="scriptGo">Criar stories</button>
+  </div>
+</div></div>
+
+<!-- Estilos -->
+<div class="modal" id="styleModal"><div class="card">
+  <div class="card-h"><b>🎨 Estilos automáticos</b><button class="x" data-close>✕</button></div>
+  <div class="muted">Escolha um estilo: ele organiza fonte, cor, caixa, tamanho e posição de todos os textos. O primeiro texto curto de cada story vira título.
+    O que estiver escrito no roteiro (ex.: <i>[cor: amarelo]</i>) é respeitado. Não gostou? <b>Ctrl+Z</b> desfaz.</div>
+  <div id="tplGrid"></div>
+  <div class="row-l tplfoot"><span class="muted" id="tplHint"></span><span class="sp"></span>
+    <button class="btn" id="tplThis">Só neste story</button>
+    <button class="btn" id="tplPicked" hidden></button>
+    <button class="btn primary" id="tplAll">Aplicar em todos</button>
+  </div>
+</div></div>
+
+<!-- Vídeo -->
+<div class="modal" id="videoModal"><div class="card">
+  <div class="card-h"><b>🎬 Exportar vídeo</b><button class="x" data-close>✕</button></div>
+  <div class="muted">Junta os stories em um único vídeo, com transição entre eles. A gravação acontece em <b>tempo real</b>: deixe esta aba aberta e na frente até terminar (se você trocar de aba, ela pausa e continua quando voltar).</div>
+  <div class="vgrid">
+    <div class="vopts">
+      <label>Tempo de cada story <span><input type="number" id="vHold" value="5" min="1" max="30" step="0.5"> s</span></label>
+      <label>Transição
+        <select id="vType"><option value="fade">Fade cruzado</option><option value="black">Fade pelo preto</option><option value="cut">Sem transição (corte)</option></select></label>
+      <label id="vFadeL">Duração da transição <span><input type="number" id="vFade" value="3" min="0.3" max="6" step="0.1"> s</span></label>
+      <label>Qualidade
+        <select id="vQ"><option value="1080">Alta (1080p)</option><option value="720">Média (720p, arquivo menor)</option></select></label>
+      <label class="chk" id="vScopeL" style="justify-content:flex-start"><input type="checkbox" id="vScope"> Só os stories selecionados</label>
+      <div class="vaudio">
+        <div class="vrow"><b>🎵 Áudio de fundo</b><span class="muted" id="aName">nenhum</span></div>
+        <div class="btns" style="margin:0">
+          <button class="btn sm" id="aPick">🎵 Escolher música…</button>
+          <button class="btn sm" id="aPlay" hidden>▶ Ouvir</button>
+          <button class="btn sm" id="aDel" hidden>✕ Remover</button>
+        </div>
+        <input type="file" id="aFile" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,video/mp4,.mp4,.mov" hidden>
+        <div id="aOpts" hidden>
+          <label>Volume <span class="vrange"><input type="range" id="aVol" min="0" max="100" value="80"><span id="aVolV">80%</span></span></label>
+          <label>Começar a música em <span><input type="number" id="aStart" value="0" min="0" step="0.5"> s</span></label>
+          <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="aFade" checked> Fade de entrada e saída do som</label>
+          <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="aFit"> Ajustar o tempo dos stories ao tamanho da música</label>
+        </div>
+      </div>
+      <div class="tip" id="vInfo"></div>
+      <div class="vprog"><div id="vBar"></div></div>
+      <div class="tip" id="vStatus"></div>
+      <div class="btns">
+        <button class="btn primary" id="vGo">🎬 Gerar vídeo</button>
+        <button class="btn" id="vCancel" hidden>Cancelar</button>
+      </div>
+      <div class="btns" id="vDone" hidden>
+        <button class="btn primary" id="vDown">⬇ Baixar vídeo</button>
+        <button class="btn" id="vShare" hidden>📤 Compartilhar</button>
+      </div>
+      <div class="tip">No formato <b>Stories 9:16</b> o mesmo vídeo serve para <b>Stories e Reels</b> (1080×1920). Nos Stories, o Instagram divide vídeos longos em partes; no Reels ele vai inteiro. Sobre a música: o Instagram pode silenciar vídeos com música famosa (direitos autorais) enviada de fora — nesse caso, gere sem áudio e escolha a música no próprio Instagram.</div>
+    </div>
+    <div class="vprev"><canvas id="vidCanvas"></canvas><video id="vidOut" controls playsinline hidden></video></div>
+  </div>
+</div></div>
+
+<!-- Manual -->
+<div class="modal" id="manualModal"><div class="card">
+  <div class="card-h"><b>📖 Manual e prompt para a IA</b><button class="x" data-close>✕</button></div>
+  <div class="muted">Fluxo: <b>1)</b> copie o prompt abaixo e cole no ChatGPT (ou outra IA) → <b>2)</b> copie a resposta e use <b>📝 Colar roteiro</b> → <b>3)</b> carregue as fotos (uma por story ou <b>🖼 Várias fotos</b> de uma vez) → <b>4)</b> ajuste textos, fontes e cores (ou troque tudo em <b>🎨 Estilos</b>) → <b>5)</b> <b>⬇ Salvar todos</b>.</div>
+
+  <h3>1. Prompt pronto para a IA</h3>
+  <div class="row-l" style="margin-top:4px">
+    <input type="text" id="pTema" placeholder="Tema / assunto dos stories" style="flex:2;min-width:200px">
+    <input type="number" id="pQtd" value="7" min="1" max="30" style="width:80px" title="Quantidade de stories">
+    <input type="text" id="pTom" placeholder="Tom (ex.: descontraído, reflexivo)" style="flex:1;min-width:160px">
+    <label>Estilo: <select id="pTpl"></select></label>
+  </div>
+  <textarea id="promptTa" readonly style="min-height:220px;margin-top:8px"></textarea>
+  <div class="row-l"><span class="sp"></span><button class="btn primary" id="copyPrompt">📋 Copiar prompt</button></div>
+
+  <h3>2. Formato que o programa entende</h3>
+  <table>
+    <tr><td># Story 1</td><td>Começa um novo story (o título depois do número é ignorado).</td></tr>
+    <tr><td>linha em branco</td><td>Separa textos dentro do mesmo story (ex.: título e subtítulo). Um texto pode ter várias linhas.</td></tr>
+    <tr><td>[ ... ]</td><td>Linha de configuração. Logo acima de um texto, vale para aquele texto. Antes do primeiro story, vale para todos. Separe as opções com <b>|</b>.</td></tr>
+    <tr><td>modelo</td><td>Estilo automático de todo o roteiro (no topo): clássico, editorial, editorial 2 (caixas brancas), post (cartão com perfil, para o feed), destaque (frase forte + @), revista (capa creme + tópicos, feed 4:5), três fotos (feed 3:4), duas fotos (legenda, feed 3:4), minimalista, impacto, caixinhas, máquina, neon, degradê, manchete</td></tr>
+    <tr><td>fonte</td><td>clássico, leve, simples, grotesca, serifa, moderno, neon, máquina, forte</td></tr>
+    <tr><td>cor</td><td>branco, preto, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa, marrom, cinza, dourado… ou #RRGGBB. <b>Degradê:</b> duas cores com &gt; (ex.: <i>rosa &gt; laranja</i>)</td></tr>
+    <tr><td>caixa</td><td>sem, sólida, translúcida (o fundo atrás das letras)</td></tr>
+    <tr><td>forma</td><td>linhas (estilo Instagram, uma caixa por linha), bloco (um retângulo), faixa (retângulo na largura toda)</td></tr>
+    <tr><td>alinhar</td><td>centro, esquerda, direita, justificado</td></tr>
+    <tr><td>*trecho*</td><td>Palavras entre asteriscos ganham a <b>cor de destaque</b> (ex.: <i>Nunca abandone *os seus objetivos*.</i>). No editor, você também pode selecionar um trecho e tocar numa cor.</td></tr>
+    <tr><td>destaque</td><td>Cor dos trechos entre *asteriscos* (ex.: <i>[destaque: vermelho]</i>). Cada estilo já tem uma cor padrão.</td></tr>
+    <tr><td>posição</td><td>topo, meio, base (ou porcentagem: 30%)</td></tr>
+    <tr><td>tamanho</td><td>pequeno, médio, grande, enorme</td></tr>
+    <tr><td>fundo</td><td>Cor de fundo do story (aparece quando não há foto). Padrão: preto.</td></tr>
+    <tr><td>imagem</td><td>Sugestão de foto para o story: aparece como 💡 lembrete em cima da tela.</td></tr>
+  </table>
+
+  <h3>3. Exemplos</h3>
+  <div class="row-l" style="margin-top:4px"><select id="manualEx"></select><span class="sp"></span><button class="btn" id="useExample">Usar este exemplo</button></div>
+  <pre id="exampleTxt" style="margin-top:8px"></pre>
+
+  <h3>Gestos e atalhos</h3>
+  <ul>
+    <li><b>Tocar/clicar na tela</b>: cria um texto. <b>Tocar no texto</b>: edita.</li>
+    <li><b>Arrastar o texto</b>: move (guias amarelas no centro). Arraste até a <b>lixeira</b> para apagar.</li>
+    <li><b>Dois dedos</b> no texto: gira e muda o tamanho. No computador: <b>roda do mouse</b> = tamanho, <b>Shift + roda</b> = girar.</li>
+    <li><b>Arrastar a foto</b> (fora dos textos): reposiciona. <b>Dois dedos / roda do mouse</b> fora dos textos: zoom da foto.</li>
+    <li><b>Ctrl+Z</b> desfaz, <b>Ctrl+Y</b> (ou Ctrl+Shift+Z) refaz — também pelos botões ↶ ↷.</li>
+    <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
+    <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
+    <li><b>← →</b>: troca de story. <b>Delete</b>: apaga o texto selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto.</li>
+    <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
+  </ul>
+</div></div>
+
+<script>
+(() => {
+  // ================= configuração =================
+  const FONTS = {
+    classico: { label:'Clássico', family:'Inter, "Segoe UI", Arial, sans-serif', weight:800, upper:false, spacing:0,    lh:1.22 },
+    leve:     { label:'Leve',     family:'Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:0,    lh:1.3 },
+    grotesca: { label:'Grotesca', family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:800, upper:false, spacing:-0.02, lh:1.14 },
+    simples:  { label:'Simples',  family:'Inter, "Segoe UI", Arial, sans-serif', weight:400, upper:false, spacing:0,    lh:1.32 },
+    serifa:   { label:'Serifa',   family:'"Source Serif 4", Georgia, "Times New Roman", serif', weight:400, upper:false, spacing:0, lh:1.3 },
+    moderno:  { label:'Moderno',  family:'"Bebas Neue", Impact, sans-serif',     weight:400, upper:true,  spacing:0.04, lh:1.08 },
+    neon:     { label:'Neon',     family:'Pacifico, "Brush Script MT", cursive', weight:400, upper:false, spacing:0,    lh:1.4, glow:true },
+    maquina:  { label:'Máquina',  family:'"Special Elite", "Courier New", monospace', weight:400, upper:false, spacing:0, lh:1.28 },
+    forte:    { label:'Forte',    family:'Anton, Impact, sans-serif',            weight:400, upper:true,  spacing:0.01, lh:1.12 },
+    // sq = aperta as letras na horizontal (serifa condensada de capa de revista)
+    titulo:   { label:'Título',   family:'"Playfair Display", Georgia, serif', weight:700, upper:false, spacing:-0.005, lh:1.02, sq:.8 },
+    serifab:  { label:'Serifa negrito', family:'"Source Serif 4", Georgia, "Times New Roman", serif', weight:700, upper:false, spacing:0, lh:1.2 },
+    italico:  { label:'Itálico',  family:'"Source Serif 4", Georgia, "Times New Roman", serif', weight:400, style:'italic', upper:false, spacing:0, lh:1.25 },
+    assinatura:{ label:'Assinatura', family:'Courgette, "Brush Script MT", cursive', weight:400, upper:false, spacing:0, lh:1.3 },
+    legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
+    jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
+  };
+  const fontStr = (f, fs, w) => `${f.style || 'normal'} ${w || f.weight} ${fs}px ${f.family}`;
+  const boldW = f => Math.min(900, Math.max(700, f.weight + 300));   // peso do trecho em negrito
+  const COLORS = ['#ffffff','#000000','#ff3b30','#ff9500','#ffcc00','#34c759','#00c7be','#0a84ff','#5856d6','#af52de','#ff2d55','#a2845e'];
+  const GRADS = [['#f9a33a','#ee2a7b'],['#ee2a7b','#8a3ab9'],['#ffcc00','#ff3b30'],['#00c7be','#0a84ff'],['#34c759','#00c7be'],['#ff2d55','#5856d6'],['#ffffff','#a0a0ff'],['#d4af37','#fff4e0']];
+  const BG_COLORS = ['#000000','#ffffff','#1c1c1e','#0b2a4a','#3a0ca3','#ff2d55','#ff9500','#1f6f43','#f2e8dc'];
+  const NAMED = { branco:'#ffffff', branca:'#ffffff', white:'#ffffff', preto:'#000000', preta:'#000000', black:'#000000',
+    vermelho:'#ff3b30', vermelha:'#ff3b30', red:'#ff3b30', laranja:'#ff9500', orange:'#ff9500', amarelo:'#ffcc00', amarela:'#ffcc00', yellow:'#ffcc00',
+    verde:'#34c759', green:'#34c759', 'verde escuro':'#1f6f43', ciano:'#00c7be', turquesa:'#00c7be', 'verde agua':'#00c7be', cyan:'#00c7be',
+    azul:'#0a84ff', blue:'#0a84ff', 'azul claro':'#5ac8fa', 'azul escuro':'#0b2a4a', 'azul marinho':'#0b2a4a', marinho:'#0b2a4a',
+    roxo:'#af52de', roxa:'#af52de', purple:'#af52de', lilas:'#c39bf0', violeta:'#5856d6', rosa:'#ff2d55', pink:'#ff2d55', 'rosa claro':'#ff9ec4',
+    magenta:'#e6007e', marrom:'#a2845e', brown:'#a2845e', cinza:'#8e8e93', gray:'#8e8e93', grey:'#8e8e93', 'cinza escuro':'#1c1c1e',
+    dourado:'#d4af37', ouro:'#d4af37', gold:'#d4af37', prata:'#c0c0c0', bege:'#e8d5b7', creme:'#fff4e0', vinho:'#7b1e3a', grafite:'#2c2c2e' };
+  const FORMATS = { story:[1080,1920], feed:[1080,1350], retrato:[1080,1440], square:[1080,1080] };
+  const MAXW = 0.86, MAX_EXPORT = 4096, STORE = 'texto-na-foto-v2', STORE_TPL = 'texto-na-foto-tpl';
+
+  // Estilos automáticos: "title" = primeiro texto curto do story, "body" = demais
+  const TEMPLATES = {
+    classico:   { name:'Clássico', hint:'texto centralizado, título forte e texto de apoio', place:'center', gap:.03,
+                  title:{ font:'classico', color:'#ffffff', size:'title' }, body:{ font:'leve', color:'#ffffff', size:'body' } },
+    editorial:  { name:'Editorial (caixas)', hint:'parágrafos de 2 a 4 frases em caixas pretas alinhadas à esquerda, tom reflexivo', place:'center', gap:.016, long:true,
+                  title:{ font:'serifa', color:'#000000', bg:1, shape:'faixa', align:'left', size:.042 }, body:{ font:'serifa', color:'#000000', bg:1, shape:'faixa', align:'left', size:.042 } },
+    editorial2: { name:'Editorial 2 (caixas brancas)', hint:'parágrafos de 2 a 4 frases em caixas brancas com letra preta, alinhadas à esquerda, tom reflexivo', place:'center', gap:.016, long:true,
+                  alias:['editorialbranco','editorialclaro','caixasbrancas','editorialbranca'],
+                  title:{ font:'serifa', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.042 }, body:{ font:'serifa', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.042 } },
+    minimalista:{ name:'Minimalista', hint:'frases curtas e diretas, texto limpo alinhado à esquerda, sem caixas', place:'top', gap:.045,
+                  title:{ font:'serifa', color:'#ffffff', align:'left', size:.056 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.052 } },
+    impacto:    { name:'Impacto', hint:'título curto e chamativo em letras grandes + frase de apoio', place:'center', gap:.03,
+                  title:{ font:'forte', color:'#ffcc00', size:'big' }, body:{ font:'classico', color:'#ffffff', bg:2, size:'body' } },
+    caixinhas:  { name:'Caixinhas', hint:'frases curtas no estilo Stories, com caixa branca atrás de cada linha', place:'center', gap:.03,
+                  title:{ font:'classico', color:'#ffffff', bg:1, size:'title' }, body:{ font:'classico', color:'#ffffff', bg:1, size:'body' } },
+    maquina:    { name:'Máquina de escrever', hint:'tom de diário/bastidores, frases curtas', place:'center', gap:.03,
+                  title:{ font:'maquina', color:'#ffffff', bg:1, align:'left', size:'title' }, body:{ font:'maquina', color:'#ffffff', bg:1, align:'left', size:'body' } },
+    neon:       { name:'Neon', hint:'frase curta de efeito + texto de apoio', place:'center', gap:.035,
+                  title:{ font:'neon', color:'#ff2d55', color2:'#af52de', size:'title' }, body:{ font:'leve', color:'#ffffff', size:'body' } },
+    degrade:    { name:'Degradê', hint:'título em degradê + texto de apoio em caixa translúcida', place:'center', gap:.03,
+                  title:{ font:'moderno', color:'#f9a33a', color2:'#ee2a7b', size:'big' }, body:{ font:'leve', color:'#ffffff', bg:2, size:'body' } },
+    destaque:   { name:'Destaque (frase + @)', sign:true, accent:'#e8141b', place:'center', gap:.03,
+                  hint:'uma frase forte e curta por card (até ~110 caracteres), com o trecho mais importante entre *asteriscos* para ficar colorido',
+                  alias:['frase','realce','frasecom'],
+                  title:{ font:'grotesca', color:'#0f0f0f', align:'left', size:'frase' }, body:{ font:'grotesca', color:'#0f0f0f', align:'left', size:'frase' } },
+    post:       { name:'Post (cartão com perfil)', card:true, place:'center', gap:.02,
+                  hint:'post no estilo tweet para o feed: o card 1 é uma pergunta ou frase forte com uma imagem chamativa; os outros cards trazem o texto em parágrafos curtos (1 a 3 frases cada), tom de conversa',
+                  alias:['tweet','twitter','cartao','perfil'],
+                  title:{ font:'simples', color:'#0f1419', align:'left', size:.042 }, body:{ font:'simples', color:'#0f1419', align:'left', size:.042 } },
+    revista:    { name:'Revista (capa creme)', card:true, look:'revista', accent:'#b8892f', place:'center', gap:.02,
+                  hint:'carrossel em estilo de revista: capa com título grande, "Por fulano." e uma foto; os outros cards trazem tópicos com subtítulo em negrito e uma explicação curta, fechando com a assinatura',
+                  alias:['revista','capacreme','creme','sintese','ensaio'],
+                  title:{ font:'titulo', color:'#1c1712', size:.09 }, body:{ font:'serifa', color:'#1c1712', align:'left', size:.0285 } },
+    trio:       { name:'Três fotos (3:4)', trio:true, np:3, fade:true, place:'bottom', gap:.02, boldMarks:true,
+                  hint:'post 3:4 com três fotos empilhadas e uma frase curta embaixo de cada foto, com o trecho mais forte entre *asteriscos* (fica em negrito)',
+                  alias:['tresfotos','3fotos','trio','triptico','tresimagens'],
+                  title:{ font:'jakarta', color:'#ffffff', size:.033 }, body:{ font:'jakarta', color:'#ffffff', size:.033 } },
+    duo:        { name:'Duas fotos com legenda (3:4)', trio:true, np:2, fade:false, place:'bottom', gap:.02, boldMarks:true,
+                  hint:'post 3:4 com duas fotos empilhadas e uma legenda embaixo de cada uma, como a fala de um vídeo dividida em duas partes',
+                  alias:['duasfotos','2fotos','duo','legenda','podcast','corte'],
+                  title:{ font:'legenda', color:'#ffffff', size:.04 }, body:{ font:'legenda', color:'#ffffff', size:.04 } },
+    manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
+                  title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
+  };
+
+  const isFeedTpl = k => !!(TEMPLATES[k]?.card || TEMPLATES[k]?.sign || TEMPLATES[k]?.trio);   // modelos pensados para o feed
+  const tplFormat = k => TEMPLATES[k]?.trio ? 'retrato' : isFeedTpl(k) ? 'feed' : 'story';
+
+  // ================= estado =================
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const canvas = $('#stage'), ctx = canvas.getContext('2d');
+  const pv = $('#pv'), pctx = pv.getContext('2d');
+  const ta = $('#ta'), editorEl = $('#editor'), trash = $('#trash'), strip = $('#strip');
+  const coarse = matchMedia('(pointer:coarse)').matches;
+  // ajustes da foto: zoom, posição, giro (graus), espelho, enquadramento, brilho/contraste/saturação, escurecer
+  const defPh = () => ({ s:1, x:0, y:0, rot:0, fx:1, fy:1, fit:null, b:1, c:1, sat:1, dark:0 });
+  const newSlide = (bg = '#000000') => ({ img:null, bg, items:[], note:'', ph:defPh(), blurBg:true, blur:null, blurKey:'' });
+  const baseItem = () => ({ text:'', x:.5, y:.5, size:.075, rot:0, font:'classico', color:'#ffffff', color2:null, gdir:'h', bg:0, shape:'linhas', align:'center' });
+  let slides = [newSlide()], cur = 0, format = 'story';
+  let selected = null, editing = null, guide = null, editSlot = 0;
+  let lastStyle = { font:'classico', color:'#ffffff', color2:null, gdir:'h', bg:0, shape:'linhas', align:'center' };
+  let W = 1080, H = 1920, cssScale = 1;
+  let pickMode = false, lastPickIdx = null; const picked = new Set();
+  const S = () => slides[cur];
+  // modelo "Post": perfil (vale para todos os cards), texto sem sombra, item sendo arrastado
+  const profile = { name:'', handle:'', verified:false, avatar:null, avatarUrl:'' };
+  let flatText = false, cardDrag = null, cardThemeDark = false;
+
+  // ================= utilidades =================
+  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+  const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const hexToRgb = h => { const n = parseInt(h.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; };
+  const lum = ([r,g,b]) => (0.299*r + 0.587*g + 0.114*b) / 255;
+  const mix = (a,b,t) => `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
+  const pad = n => String(n).padStart(2, '0');
+  const iw = im => im.naturalWidth || im.width, ih = im => im.naturalHeight || im.height;
+  let toastT;
+  function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+  function rr(c,x,y,w,h,r){ r = Math.min(r,w/2,h/2); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+  // ----- cores por trecho: it.spans = [{ s, e, c }] (posições no texto, fim exclusivo) -----
+  function segments(line, start, spans){
+    const out = []; let i = 0;
+    while (i < line.length){
+      const p = start + i, sp = spans.find(z => z.s <= p && p < z.e);
+      let j = i + 1;
+      while (j < line.length && spans.find(z => z.s <= start + j && start + j < z.e) === sp) j++;
+      out.push({ t: line.slice(i, j), c: sp ? sp.c || null : null, b: !!sp?.b }); i = j;
+    }
+    return out;
+  }
+  // muda o estilo das letras [s, e): fn recebe { c, b } (cor e negrito) e devolve o novo
+  function editSpans(it, s, e, fn){
+    const n = it.text.length, arr = Array.from({ length:n }, () => ({ c:null, b:false }));
+    for (const z of it.spans || []) for (let i = Math.max(0, z.s); i < Math.min(n, z.e); i++) arr[i] = { c:z.c || null, b:!!z.b };
+    for (let i = Math.max(0, s); i < Math.min(n, e); i++) arr[i] = fn(arr[i]);
+    const out = [];
+    arr.forEach((a, i) => {
+      if (!a.c && !a.b) return;
+      const l = out[out.length - 1];
+      if (l && l.e === i && l.c === a.c && l.b === a.b) l.e++; else out.push({ s:i, e:i + 1, c:a.c, b:a.b });
+    });
+    it.spans = out.map(z => z.b ? z : { s:z.s, e:z.e, c:z.c });
+  }
+  // pinta [s, e) com a cor c (c = null tira a cor do trecho; o negrito fica)
+  const paintSpan = (it, s, e, c) => editSpans(it, s, e, a => ({ c, b:a.b }));
+  const boldSpan = (it, s, e, on) => editSpans(it, s, e, a => ({ c:a.c, b:on }));
+  // o texto mudou de "a" para "b": empurra os trechos coloridos junto (texto digitado dentro de um trecho ganha a cor dele)
+  function shiftSpans(it, a, b){
+    if (!it.spans?.length || a === b) return;
+    let p = 0; const max = Math.min(a.length, b.length);
+    while (p < max && a[p] === b[p]) p++;
+    let q = 0; while (q < max - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const oldEnd = a.length - q, newEnd = b.length - q, d = b.length - a.length;
+    const mapS = x => x < p ? x : x >= oldEnd ? x + d : p;
+    const mapE = x => x <= p ? x : x >= oldEnd ? x + d : newEnd;
+    it.spans = it.spans.map(z => ({ ...z, s: mapS(z.s), e: mapE(z.e) })).filter(z => z.e > z.s);
+  }
+
+  function dimsOf(sl){
+    if (format !== 'original') return FORMATS[format];
+    if (!sl.img) return [1080, 1920];
+    let w = iw(sl.img), h = ih(sl.img); const m = Math.max(w, h);
+    if (m > MAX_EXPORT){ const k = MAX_EXPORT/m; w = Math.round(w*k); h = Math.round(h*k); }
+    return [w, h];
+  }
+  function withDims(sl, fn){ const sw = W, sh = H; [W, H] = dimsOf(sl); try { return fn(); } finally { W = sw; H = sh; } }
+
+  // ================= desenho dos textos =================
+  function palette(it){
+    const cols = it.color2 ? [it.color, it.color2] : [it.color];
+    const l = cols.map(c => lum(hexToRgb(c))).reduce((a,b) => a+b) / cols.length;
+    if (it.bg === 1) return { fill:[l > 0.6 ? '#000000' : '#ffffff'], bgc:cols };
+    if (it.bg === 2) return { fill:cols, bgc:[l < 0.35 ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.5)'] };
+    if (FONTS[it.font].glow) return { fill:cols.map(c => mix(hexToRgb(c),[255,255,255],.55)), bgc:null };
+    return { fill:cols, bgc:null };
+  }
+  function paint(c, it, L, cols){
+    if (cols.length < 2) return cols[0];
+    const g = it.gdir === 'v'
+      ? c.createLinearGradient(0, -L.boxH/2 - L.padY, 0, L.boxH/2 + L.padY)
+      : c.createLinearGradient(-L.colW/2 - L.padX, 0, L.colW/2 + L.padX, 0);
+    g.addColorStop(0, cols[0]); g.addColorStop(1, cols[1]);
+    return g;
+  }
+  function layout(c, it){
+    const f = FONTS[it.font] || FONTS.classico, fs = it.size * W;
+    c.font = fontStr(f, fs);
+    if ('letterSpacing' in c) c.letterSpacing = (f.spacing * fs) + 'px';
+    // largura de um pedaço do texto (que começa na posição "start"): trechos em negrito são medidos com a letra mais grossa
+    const sq = f.sq || 1, bsp = it.spans?.some(z => z.b) ? it.spans : null, bw = boldW(f);
+    const mw = (t, start) => {
+      if (!bsp) return c.measureText(t).width * sq;
+      let w = 0;
+      for (const seg of segments(t, start, bsp)){ c.font = fontStr(f, fs, seg.b ? bw : 0); w += c.measureText(seg.t).width; }
+      c.font = fontStr(f, fs); return w * sq;
+    };
+    const maxW = W * (it.mw || MAXW), lines = [], starts = [];   // starts = posição de cada linha no texto (para as cores por trecho)
+    const text = f.upper ? it.text.toUpperCase() : it.text;
+    let pos = 0; const ends = [];                     // ends = linha é a última do parágrafo (no justificado ela não estica)
+    for (const para of text.split('\n')){
+      let cur = null, ls = pos, wpos = pos;
+      for (const w of para.split(' ')){
+        const test = cur === null ? w : cur + ' ' + w;
+        if (cur !== null && cur !== '' && mw(test, ls) > maxW){ lines.push(cur); starts.push(ls); ends.push(false); cur = w; ls = wpos; }
+        else cur = test;
+        wpos += w.length + 1;
+      }
+      lines.push(cur ?? ''); starts.push(ls); ends.push(true);
+      pos += para.length + 1;
+    }
+    const widths = lines.map((l, i) => mw(l, starts[i]));
+    const m = c.measureText('Hg');
+    const asc = m.fontBoundingBoxAscent ?? fs*0.8, desc = m.fontBoundingBoxDescent ?? fs*0.2;
+    const lh = fs * f.lh, boxW = Math.max(0, ...widths);
+    const block = it.bg && it.shape && it.shape !== 'linhas';
+    // texto à esquerda/direita/justificado (ou faixa) usa a coluna inteira: margens alinhadas entre os blocos, como no Instagram
+    const just = it.align === 'justify';
+    const wide = it.shape === 'faixa' || it.align === 'left' || it.align === 'right' || just;
+    const colW = wide ? Math.max(boxW, maxW) : boxW;
+    // justificado: as linhas (menos a última de cada parágrafo) ocupam a coluna toda
+    const jus = lines.map((l, i) => just && !ends[i] && l.trim().includes(' '));
+    jus.forEach((j, i) => { if (j) widths[i] = colW; });
+    return { lines, starts, ends, jus, widths, fs, lh, boxW, colW, boxH: lines.length * lh, mw, sq, bw,
+             padX: fs * (block ? .55 : .35), padY: fs * (block ? .42 : .12), base: (lh - (asc+desc))/2 + asc };
+  }
+  // s = pixels reais por unidade lógica (sombras não seguem a transformação do canvas)
+  function drawItem(c, it, px, py, rot, s){
+    const f = FONTS[it.font] || FONTS.classico, L = layout(c, it), P = palette(it);
+    const xFor = w => it.align === 'left' || it.align === 'justify' ? -L.colW/2 : it.align === 'right' ? L.colW/2 - w : -w/2;
+    const top = -L.boxH/2;
+    c.save(); c.translate(px, py); c.rotate(rot);
+    if (P.bgc && L.lines.some(l => l.trim())){
+      c.beginPath();
+      if (!it.shape || it.shape === 'linhas'){
+        L.lines.forEach((ln,i) => { if (!ln.trim()) return; const w = L.widths[i];
+          rr(c, xFor(w) - L.padX, top + i*L.lh - L.padY, w + 2*L.padX, L.lh + 2*L.padY, L.fs*0.28); });
+      } else c.rect(-L.colW/2 - L.padX, top - L.padY, L.colW + 2*L.padX, L.boxH + 2*L.padY);
+      c.fillStyle = paint(c, it, L, P.bgc); c.fill();
+    }
+    c.fillStyle = paint(c, it, L, P.fill); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const shade = !P.bgc && !flatText;   // no cartão "Post" o texto é chapado, sem sombra
+    const passes = f.glow ? [[it.color,.55],[it.color2 || it.color,.18]]
+      : f.outline && !P.bgc ? [['rgba(0,0,0,.85)',.3],['rgba(0,0,0,.65)',.07]]   // legenda de vídeo: contorno escuro
+      : (shade ? [['rgba(0,0,0,.38)',.12]] : [['transparent',0]]);
+    const base = c.fillStyle, spans = it.spans?.length ? it.spans : null;
+    // escreve um pedaço de texto; com cores por trecho, em partes, cada uma com a sua cor
+    const sq = L.sq, put = (t, x, y) => { if (sq === 1) c.fillText(t, x, y); else { c.save(); c.scale(sq, 1); c.fillText(t, x / sq, y); c.restore(); } };
+    const run = (t, start, x, y) => {
+      if (!spans){ put(t, x, y); return; }
+      for (const seg of segments(t, start, spans)){
+        if (seg.b) c.font = fontStr(f, L.fs, L.bw);
+        c.fillStyle = seg.c || base; put(seg.t, x, y);
+        x += c.measureText(seg.t).width * sq;
+        if (seg.b) c.font = fontStr(f, L.fs);
+      }
+      c.fillStyle = base;
+    };
+    for (const [sc, b] of passes){
+      c.shadowColor = sc; c.shadowBlur = b * L.fs * s;
+      c.shadowOffsetY = (!f.glow && shade) ? L.fs * 0.03 * s : 0;
+      L.lines.forEach((ln,i) => {
+        const x0 = xFor(L.widths[i]), y0 = top + i*L.lh + L.base;
+        if (!L.jus[i]){ run(ln, L.starts[i], x0, y0); return; }
+        // justificado: distribui a sobra da linha entre os espaços
+        const words = ln.split(' '); let q = L.starts[i]; const ws = words.map(w => { const v = L.mw(w, q); q += w.length + 1; return v; });
+        const gap = (L.colW - ws.reduce((a, b) => a + b, 0)) / Math.max(1, words.length - 1);
+        let x = x0, p = L.starts[i];
+        words.forEach((w, k) => { if (w) run(w, p, x, y0); x += ws[k] + gap; p += w.length + 1; });
+      });
+    }
+    c.restore();
+  }
+  function drawSelection(c, it, s){
+    const L = layout(c, it), w = L.colW + 2*L.padX, h = L.boxH + 2*L.padY;
+    c.save(); c.translate(it.x*W, it.y*H); c.rotate(it.rot);
+    c.lineWidth = 3/s; c.strokeStyle = 'rgba(0,0,0,.35)'; c.strokeRect(-w/2, -h/2, w, h);
+    c.setLineDash([7/s, 5/s]); c.lineWidth = 1.5/s; c.strokeStyle = '#fff'; c.strokeRect(-w/2, -h/2, w, h);
+    c.restore();
+  }
+
+  // ================= fundo / foto =================
+  function drawCover(c, im, x, y, w, h){
+    const k = Math.max(w/iw(im), h/ih(im)), dw = iw(im)*k, dh = ih(im)*k;
+    c.drawImage(im, x + (w-dw)/2, y + (h-dh)/2, dw, dh);
+  }
+  const fitOf = sl => sl.ph.fit || (format === 'story' || format === 'original' ? 'contain' : 'cover');
+  function photoRect(sl){
+    const ph = { ...defPh(), ...sl.ph }, w0 = iw(sl.img), h0 = ih(sl.img), a = ph.rot * Math.PI/180;
+    const cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+    const bw = w0*cs + h0*sn, bh = w0*sn + h0*cs;          // caixa da foto já girada
+    // "Inteira": a foto girada cabe toda na tela. "Preencher": a tela fica toda coberta pela foto, mesmo girada (sem cantos vazios).
+    const k = (fitOf(sl) === 'contain' ? Math.min(W/bw, H/bh)
+                                       : Math.max((W*cs + H*sn)/w0, (W*sn + H*cs)/h0)) * ph.s;
+    return { cx: W/2 + ph.x*W, cy: H/2 + ph.y*H, dw: w0*k, dh: h0*k, bbw: bw*k, bbh: bh*k, ph };
+  }
+  function drawPhoto(c, sl){
+    const R = photoRect(sl), ph = R.ph;
+    c.save();
+    c.translate(R.cx, R.cy); c.rotate(ph.rot * Math.PI/180); c.scale(ph.fx, ph.fy);
+    if ((ph.b !== 1 || ph.c !== 1 || ph.sat !== 1) && 'filter' in c) c.filter = `brightness(${ph.b}) contrast(${ph.c}) saturate(${ph.sat})`;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(sl.img, -R.dw/2, -R.dh/2, R.dw, R.dh);
+    c.restore();
+    if (ph.dark > 0){ c.fillStyle = `rgba(0,0,0,${ph.dark})`; c.fillRect(0, 0, W, H); }
+  }
+  function drawBase(c, sl){
+    c.fillStyle = sl.bg; c.fillRect(0, 0, W, H);
+    if (!sl.img) return;
+    if (format !== 'original' && sl.blurBg && fitOf(sl) === 'contain'){
+      const key = W + 'x' + H;
+      if (!sl.blur || sl.blurKey !== key){
+        const bw = 108, bh = Math.round(108*H/W);
+        sl.blur = document.createElement('canvas'); sl.blur.width = bw; sl.blur.height = bh; sl.blurKey = key;
+        const b = sl.blur.getContext('2d');
+        if ('filter' in b){ b.filter = 'blur(7px)'; drawCover(b, sl.img, -16, -16, bw+32, bh+32); }
+        else { const t = document.createElement('canvas'); t.width = 14; t.height = Math.round(14*H/W); drawCover(t.getContext('2d'), sl.img, 0, 0, t.width, t.height); b.drawImage(t, 0, 0, bw, bh); }
+      }
+      c.imageSmoothingEnabled = true; c.drawImage(sl.blur, 0, 0, W, H);
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, 0, W, H);
+    }
+    drawPhoto(c, sl);
+  }
+  // ================= modelo "Post" (cartão com foto de perfil, nome e @) =================
+  const POST_THEMES = { light:{ bg:'#ffffff', text:'#0f1419', sub:'#536471', line:'#cfd9de', ph:'#eff3f4' },
+                        dark:{ bg:'#000000', text:'#e7e9ea', sub:'#71767b', line:'#2f3336', ph:'#16181c' } };
+  const POST_TEXT = [POST_THEMES.light.text, POST_THEMES.dark.text];
+  const postTheme = sl => POST_THEMES[lum(hexToRgb(sl.bg)) < .5 ? 'dark' : 'light'];
+  const inRect = (p, r) => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  const POST_FONT = 'Inter, "Segoe UI", Arial, sans-serif';
+  // calcula onde fica cada coisa no cartão (e já posiciona os textos, um parágrafo embaixo do outro)
+  function cardLayout(c, sl, display){
+    if (sl.look === 'revista') return revLayout(c, sl, display);
+    const m = W * (1 - MAXW) / 2, cw = W - 2*m, A = W * .105, hdrGap = W * .05;
+    const hs = sl.items.map(it => { const L = layout(c, it); return { h: L.boxH + 2*L.padY, gap: L.lh * .8 }; });
+    const textH = hs.reduce((a, h, i) => a + h.h + (i < hs.length - 1 ? h.gap : 0), 0);
+    const showImg = !!sl.img || (display && sl.cardImg);
+    const imgGap = sl.items.length ? W * .045 : 0, maxTot = H - 2 * Math.max(W * .07, H * .05);
+    let imgH = 0;
+    if (showImg){
+      imgH = Math.min(sl.img ? cw * ih(sl.img) / iw(sl.img) : cw * .62, cw * 1.25);
+      imgH = Math.max(Math.min(imgH, maxTot - (A + hdrGap + textH + imgGap)), cw * .3);
+    }
+    const tot = A + hdrGap + textH + (showImg ? imgGap + imgH : 0);
+    let y = Math.max(H * .05, (H - tot) / 2);
+    const R = { m, avatar:{ x:m, y, w:A, h:A } };
+    y += A + hdrGap;
+    sl.items.forEach((it, i) => {
+      if (it !== cardDrag){ it.x = .5; it.y = (y + hs[i].h/2) / H; it.rot = 0; }
+      y += hs[i].h + (i < hs.length - 1 ? hs[i].gap : 0);
+    });
+    if (showImg) R.img = { x:m, y: y + imgGap, w:cw, h:imgH };
+    sl._card = R;
+    return R;
+  }
+  function drawAvatar(c, x, y, d, P){
+    c.save(); c.beginPath(); c.arc(x + d/2, y + d/2, d/2, 0, Math.PI*2); c.closePath();
+    if (profile.avatar){ c.clip(); c.imageSmoothingQuality = 'high'; drawCover(c, profile.avatar, x, y, d, d); }
+    else {
+      c.fillStyle = P.line; c.fill();
+      c.fillStyle = P.sub; c.font = `700 ${d*.42}px ${POST_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText((profile.name.trim()[0] || 'S').toUpperCase(), x + d/2, y + d/2 + d*.03);
+    }
+    c.restore();
+  }
+  function drawBadge(c, x, y, d){   // selo azul com ✓
+    c.save(); c.fillStyle = '#1d9bf0'; c.beginPath(); c.arc(x + d/2, y + d/2, d/2, 0, Math.PI*2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = d * .13; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+    c.moveTo(x + d*.29, y + d*.52); c.lineTo(x + d*.44, y + d*.66); c.lineTo(x + d*.72, y + d*.37); c.stroke(); c.restore();
+  }
+  function drawCardPhoto(c, sl, b){
+    const ph = sl.ph, im = sl.img;
+    ph.s = Math.max(1, ph.s);                                   // no quadro a imagem sempre cobre tudo
+    const k = Math.max(b.w / iw(im), b.h / ih(im)) * ph.s, dw = iw(im) * k, dh = ih(im) * k;
+    const mx = (dw - b.w) / 2, my = (dh - b.h) / 2;
+    ph.x = clamp(ph.x * W, -mx, mx) / W; ph.y = clamp(ph.y * H, -my, my) / H;
+    c.translate(b.x + b.w/2 + ph.x*W, b.y + b.h/2 + ph.y*H); c.scale(ph.fx || 1, ph.fy || 1);
+    if ((ph.b !== 1 || ph.c !== 1 || ph.sat !== 1) && 'filter' in c) c.filter = `brightness(${ph.b}) contrast(${ph.c}) saturate(${ph.sat})`;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(im, -dw/2, -dh/2, dw, dh);
+  }
+  function drawCardBase(c, sl, display, s){
+    if (sl.look === 'revista') return drawRevBase(c, sl, display, s);
+    const R = cardLayout(c, sl, display), P = postTheme(sl);
+    c.fillStyle = sl.bg; c.fillRect(0, 0, W, H);
+    const { x, y, w:d } = R.avatar;
+    drawAvatar(c, x, y, d, P);
+    // nome (negrito) + selo + @perfil
+    const tx = x + d + W * .028, nfs = W * .034, sfs = W * .031, ny = y + d/2 - nfs * .12;
+    c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `700 ${nfs}px ${POST_FONT}`; c.fillStyle = P.text;
+    const maxW = W - R.m - tx - (profile.verified ? nfs * 1.3 : 0);
+    let name = profile.name.trim() || 'Seu nome';
+    if (c.measureText(name).width > maxW){ while (name.length > 1 && c.measureText(name + '…').width > maxW) name = name.slice(0, -1); name += '…'; }
+    c.fillText(name, tx, ny);
+    if (profile.verified) drawBadge(c, tx + c.measureText(name).width + nfs * .22, ny - nfs * .8, nfs * .98);
+    c.font = `400 ${sfs}px ${POST_FONT}`; c.fillStyle = P.sub;
+    c.fillText('@' + (profile.handle.replace(/^@+/, '').trim() || 'seuperfil'), tx, ny + sfs * 1.38);
+    c.restore();
+    // imagem chamativa (ou o espaço para ela, só na tela de edição)
+    if (R.img){
+      const b = R.img, rad = W * .03;
+      c.save(); c.beginPath(); rr(c, b.x, b.y, b.w, b.h, rad); c.clip();
+      if (sl.img) drawCardPhoto(c, sl, b);
+      else drawImgSlot(c, b, P.ph, P.sub, sl.note);
+      c.restore();
+      c.save(); c.beginPath(); rr(c, b.x, b.y, b.w, b.h, rad);
+      c.strokeStyle = P.line; c.lineWidth = sl.img ? Math.max(1/s, W*.0015) : W*.003;
+      if (!sl.img) c.setLineDash([W*.018, W*.012]);
+      c.stroke(); c.restore();
+    }
+  }
+
+  // espaço vazio para a imagem (só na tela de edição): ícone + "clique para escolher"
+  function drawImgSlot(c, b, phc, muted, note, label){
+    c.fillStyle = phc; c.fillRect(b.x, b.y, b.w, b.h);
+    const iw2 = W*.075, ih2 = W*.058, ix = b.x + b.w/2 - iw2/2, iy = b.y + b.h/2 - W*.06 - ih2/2;
+    c.strokeStyle = muted; c.fillStyle = muted; c.lineWidth = W*.004; c.lineJoin = 'round';
+    c.beginPath(); rr(c, ix, iy, iw2, ih2, W*.008); c.stroke();
+    c.beginPath(); c.moveTo(ix + iw2*.12, iy + ih2*.82); c.lineTo(ix + iw2*.4, iy + ih2*.45); c.lineTo(ix + iw2*.6, iy + ih2*.68);
+    c.lineTo(ix + iw2*.72, iy + ih2*.56); c.lineTo(ix + iw2*.88, iy + ih2*.82); c.closePath(); c.fill();
+    c.beginPath(); c.arc(ix + iw2*.72, iy + ih2*.3, ih2*.11, 0, Math.PI*2); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `700 ${W*.03}px ${POST_FONT}`; c.fillText(`${coarse ? 'Toque' : 'Clique'} para escolher ${label || 'a imagem'}`, b.x + b.w/2, b.y + b.h/2 + W*.025);
+    c.font = `400 ${W*.025}px ${POST_FONT}`;
+    c.fillText(note ? '💡 ' + (note.length > 52 ? note.slice(0, 51) + '…' : note) : 'ou arraste / cole (Ctrl+V)', b.x + b.w/2, b.y + b.h/2 + W*.07);
+  }
+
+  // ================= modelo "Revista" (capa creme com moldura dourada, tópicos nos cards de dentro) =================
+  const REV = { light:{ bg:'#f5eedf', text:'#1c1712', sub:'#2b251f', gold:'#c49a3c', ph:'#ebe2cd', muted:'#8a7d68' },
+                dark:{ bg:'#15130f', text:'#f3ead8', sub:'#ddd2bd', gold:'#d6b25e', ph:'#221f1a', muted:'#9c907b' } };
+  const revTheme = sl => REV[lum(hexToRgb(sl.bg)) < .5 ? 'dark' : 'light'];
+  const REV_KNOWN = Object.values(REV).flatMap(t => [t.text, t.sub, t.gold]);
+  // papel de cada texto: título da capa, "Por fulano.", título dos cards de dentro, subtítulo, explicação, assinatura e nota final
+  const REV_ROLE = {
+    title:  { font:'titulo',     size:.092,  align:'center', col:'text' },
+    byline: { font:'italico',    size:.042,  align:'center', col:'text' },
+    head:   { font:'titulo',     size:.072,  align:'center', col:'text' },
+    sub:    { font:'serifab',    size:.0355, align:'left',   col:'text' },
+    body:   { font:'serifa',     size:.0285, align:'left',   col:'sub' },
+    sig:    { font:'assinatura', size:.047,  align:'left',   col:'gold' },
+    note:   { font:'serifa',     size:.029,  align:'left',   col:'text' },
+  };
+  const revCover = sl => !!(sl.img || sl.cardImg);
+  function inferRevRoles(sl){
+    const cover = revCover(sl); let sig = false;
+    sl.items.forEach((it, i) => {
+      if (it.rkeep && REV_ROLE[it.role] && !cover){ if (it.role === 'sig') sig = true; return; }
+      const t = it.text.trim(), next = sl.items[i + 1]?.text.trim() || '';
+      if (i === 0) it.role = cover ? 'title' : 'head';
+      else if (cover) it.role = 'byline';
+      else if (/^por\s/i.test(t)){ it.role = 'sig'; sig = true; }
+      else if (sig) it.role = 'note';
+      else if (t.length <= 80 && !t.includes('\n') && next && !/^por\s/i.test(next) && next.length > t.length) it.role = 'sub';
+      else it.role = 'body';
+    });
+  }
+  function styleRevItem(sl, it){
+    const r = REV_ROLE[it.role] || REV_ROLE.body, P = revTheme(sl);
+    Object.assign(it, { font:r.font, color:P[r.col], color2:null, gdir:'h', bg:0, shape:'linhas', align:r.align, size:r.size, rot:0, x:.5, mw:.8 });
+  }
+  function revLayout(c, sl, display){
+    const cover = revCover(sl), fm = cover ? W * .045 : 0, m = W * .1;
+    const showImg = !!sl.img || (display && sl.cardImg);
+    const gapOf = (it, prev) => {
+      if (!prev) return 0;
+      const r = it.role, p = prev.role;
+      return r === 'byline' ? W*.028 : r === 'sub' ? (p === 'head' ? W*.085 : W*.042) : r === 'body' ? (p === 'sub' ? W*.006 : W*.03)
+           : r === 'sig' ? W*.07 : r === 'note' ? W*.012 : W*.03;
+    };
+    const R = { m, cover, frame:fm };
+    let y = cover ? fm + W*.08 : W*.085;
+    sl.items.forEach((it, i) => {
+      const L = layout(c, it), h = L.boxH + 2*L.padY;
+      y += gapOf(it, sl.items[i - 1]);
+      if (it !== cardDrag){ it.x = .5; it.y = (y + h/2) / H; it.rot = 0; }
+      y += h;
+      if (!cover && i === 0){ R.rule = { x:m, y: y + W*.04, w: W - 2*m, t: W*.0028 }; y += W*.04; }   // linha dourada embaixo do título
+    });
+    if (cover && sl.items.length){ R.rule = { x: W/2 - W*.115, y: y + W*.035, w: W*.23, t: W*.0042 }; y += W*.035; }
+    if (showImg){
+      const top = y + (sl.items.length ? W*.045 : W*.03), bottom = H - fm - W*.075;
+      R.img = { x: fm + W*.003, y: top, w: W - 2*fm - W*.006, h: Math.max(bottom - top, W*.25) };
+    }
+    R.end = y;
+    sl._card = R;
+    return R;
+  }
+  function drawRevBase(c, sl, display, s){
+    const R = revLayout(c, sl, display), P = revTheme(sl);
+    c.fillStyle = sl.bg; c.fillRect(0, 0, W, H);
+    if (R.img){
+      const b = R.img;
+      c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip();
+      if (sl.img){ if (P === REV.light) c.globalCompositeOperation = 'multiply'; drawCardPhoto(c, sl, b); }   // o branco da foto vira creme
+      else drawImgSlot(c, b, P.ph, P.muted, sl.note, 'a foto da capa');
+      c.restore();
+      if (!sl.img){ c.save(); c.strokeStyle = P.muted; c.lineWidth = W*.003; c.setLineDash([W*.018, W*.012]); c.strokeRect(b.x, b.y, b.w, b.h); c.restore(); }
+    }
+    if (R.frame){ c.save(); c.strokeStyle = P.gold; c.lineWidth = W*.0028; c.strokeRect(R.frame, R.frame, W - 2*R.frame, H - 2*R.frame); c.restore(); }
+    if (R.rule){ c.fillStyle = P.gold; c.fillRect(R.rule.x, R.rule.y, R.rule.w, R.rule.t); }
+    if (R.cover){   // nome ou @ no rodapé, "cortando" a moldura
+      const fs = W * .034, txt = profile.name.trim() || '@' + (profile.handle.replace(/^@+/, '').trim() || 'seuperfil');
+      c.save(); if ('letterSpacing' in c) c.letterSpacing = '0px';
+      c.font = `800 ${fs}px ${POST_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const tw = c.measureText(txt).width, cy = H - R.frame;
+      c.fillStyle = sl.bg; c.fillRect(W/2 - tw/2 - fs*.6, cy - fs*.8, tw + fs*1.2, fs*1.6);
+      c.fillStyle = P.text; c.fillText(txt, W/2, cy); c.restore();
+    }
+  }
+
+  // ================= modelos de fotos empilhadas ("Três fotos" e "Duas fotos com legenda") =================
+  const emptyPanels = n => Array.from({ length:n }, () => ({ img:null, x:0, y:0, s:1 }));
+  const copyPanels = ps => ps ? ps.map(q => ({ ...q })) : undefined;
+  const isTrio = sl => sl?.look === 'trio';
+  function panelRects(sl){
+    const n = sl.np || 3, gp = W * .006, bh = (H - gp * (n - 1)) / n;
+    return Array.from({ length:n }, (_, i) => ({ x:0, y: i * (bh + gp), w:W, h:bh }));
+  }
+  const panelAt = (sl, y) => { const rs = panelRects(sl), i = rs.findIndex(r => y < r.y + r.h + W*.003); return i < 0 ? rs.length - 1 : i; };
+  const bandOf = (sl, it, i) => Math.min(it.band ?? i, (sl.np || 3) - 1);
+  // cada texto vai para a parte de baixo da sua foto (um embaixo do outro, se houver mais de um)
+  function trioLayout(c, sl){
+    const rs = panelRects(sl);
+    rs.forEach((r, b) => {
+      const its = sl.items.filter((it, i) => bandOf(sl, it, i) === b);
+      const hs = its.map(it => { const L = layout(c, it); return { h: L.boxH + 2*L.padY, g: L.lh * .3 }; });
+      let y = r.y + r.h - r.h * .075 - hs.reduce((a, h, i) => a + h.h + (i ? h.g : 0), 0);
+      its.forEach((it, i) => { if (i) y += hs[i].g; if (it !== cardDrag){ it.x = .5; it.y = (y + hs[i].h/2) / H; it.rot = 0; } y += hs[i].h; });
+    });
+    return rs;
+  }
+  function drawTrioBase(c, sl, display){
+    c.fillStyle = '#000000'; c.fillRect(0, 0, W, H);
+    const rs = trioLayout(c, sl), ps = sl.panels || [], notes = (sl.note || '').split(';').map(t => t.trim());
+    rs.forEach((b, i) => {
+      const q = ps[i];
+      c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip();
+      if (q?.img){
+        const im = q.img, k = Math.max(b.w / iw(im), b.h / ih(im)) * Math.max(1, q.s), dw = iw(im) * k, dh = ih(im) * k;
+        const mx = (dw - b.w) / 2, my = (dh - b.h) / 2;
+        q.x = clamp(q.x * W, -mx, mx) / W; q.y = clamp(q.y * H, -my, my) / H;
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        c.drawImage(im, b.x + b.w/2 + q.x*W - dw/2, b.y + b.h/2 + q.y*H - dh/2, dw, dh);
+      } else if (display) drawImgSlot(c, b, '#1c1c1e', '#8e8e93', notes.length >= rs.length ? notes[i] : sl.note, `a foto ${i + 1}`);
+      else { c.fillStyle = '#1c1c1e'; c.fillRect(b.x, b.y, b.w, b.h); }
+      if (sl.fade && sl.items.some((it, j) => bandOf(sl, it, j) === i)){   // escurece a parte de baixo para o texto aparecer
+        const gr = c.createLinearGradient(0, b.y + b.h * .42, 0, b.y + b.h);
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
+        c.fillStyle = gr; c.fillRect(b.x, b.y, b.w, b.h);
+      }
+      c.restore();
+    });
+  }
+
+  // modelo "Destaque": @perfil em cinza logo abaixo da frase, alinhado com ela
+  function drawSign(c, sl){
+    const last = sl.items.reduce((a, it) => !a || it.y > a.y ? it : a, null);
+    const fs = W * .03, h = '@' + (profile.handle.replace(/^@+/, '').trim() || 'seuperfil');
+    let x = W/2, y = H * .6, align = 'center';
+    if (last){
+      const L = layout(c, last), al = last.align === 'justify' ? 'left' : last.align;
+      y = last.y*H + L.boxH/2 + L.padY + fs * 1.5;
+      align = al === 'left' || al === 'right' ? al : 'center';
+      x = al === 'left' ? last.x*W - L.colW/2 : al === 'right' ? last.x*W + L.colW/2 : last.x*W;
+    }
+    c.save(); if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `500 ${fs}px ${POST_FONT}`; c.textAlign = align; c.textBaseline = 'alphabetic';
+    c.fillStyle = lum(hexToRgb(sl.bg)) < .5 && !sl.img ? '#9a9a9a' : sl.img ? 'rgba(255,255,255,.85)' : '#6b6b6b';
+    if (sl.img){ c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = fs * .3; }
+    c.fillText(h, x, y); c.restore();
+  }
+  function drawScene(c, sl, s, display){
+    if (sl.card) drawCardBase(c, sl, display, s); else if (isTrio(sl)) drawTrioBase(c, sl, display); else drawBase(c, sl);
+    flatText = !!sl.card || (!sl.img && !isTrio(sl));   // sombra só ajuda a ler em cima de foto; em fundo liso ela só borra as letras
+    for (const it of sl.items){ if (display && it === editing) continue; drawItem(c, it, it.x*W, it.y*H, it.rot, s); }
+    flatText = false;
+    if (sl.sign) drawSign(c, sl);
+    if (display && guide){
+      c.save(); c.strokeStyle = 'rgba(255,214,10,.9)'; c.lineWidth = 1.5/s; c.beginPath();
+      if (guide.x){ c.moveTo(W/2, 0); c.lineTo(W/2, H); }
+      if (guide.y){ c.moveTo(0, H/2); c.lineTo(W, H/2); }
+      c.stroke(); c.restore();
+    }
+    if (display && selected && selected !== editing) drawSelection(c, selected, s);
+  }
+
+  // ================= tela principal =================
+  // redesenha no próximo quadro (com reserva por timer caso o navegador pause a animação, ex.: aba em segundo plano)
+  let raf = 0, rafT = 0;
+  function render(){ if (!raf){ raf = requestAnimationFrame(runDraw); rafT = setTimeout(runDraw, 80); } }
+  function runDraw(){ if (!raf) return; cancelAnimationFrame(raf); clearTimeout(rafT); raf = 0; draw(); }
+  function draw(){
+    const sx = canvas.width / W, sy = canvas.height / H;
+    ctx.setTransform(sx, 0, 0, sy, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawScene(ctx, S(), sx, true);
+    if (editing) drawPreview();
+    updateUI(); scheduleThumb(cur); scheduleSave(); scheduleCommit();
+  }
+  function fit(){
+    [W, H] = dimsOf(S());
+    const wrap = $('#wrap');
+    const k = Math.min((wrap.clientWidth - 24)/W, (wrap.clientHeight - 24)/H);
+    const cw = Math.max(1, Math.floor(W*k)), ch = Math.max(1, Math.floor(H*k));
+    canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(cw*dpr); canvas.height = Math.round(ch*dpr);
+    cssScale = cw / W;
+    if (editing) layoutTA();
+    render();
+  }
+  let lastOutFmt = null;
+  function updateUI(){
+    const sl = S();
+    $('#counter').textContent = `${cur+1} de ${slides.length}`;
+    if ($('#formatM').value !== format){ $('#formatM').value = format; }
+    if (lastOutFmt !== format){ lastOutFmt = format; syncOutUI(); }
+    $('#slidePhotoBtn').textContent = sl.img ? '🔄 Trocar foto' : '📷 Carregar foto';
+    $('#removePhotoBtn').hidden = !sl.img; $('#photoAdj').hidden = !sl.img;
+    $('#blurLbl').hidden = !!sl.card || format === 'original' || fitOf(sl) !== 'contain'; $('#blurChk').checked = sl.blurBg;
+    $('#postSec').hidden = !(sl.card || sl.sign); $('#photoAdj').classList.toggle('card', !!sl.card);
+    $('#postSec').classList.toggle('signmode', !!sl.sign && !sl.card);
+    $('#postSec').classList.toggle('revmode', sl.look === 'revista');
+    $('#pName').placeholder = sl.look === 'revista' ? 'Nome ou marca (rodapé)' : 'Nome';
+    $('#trioSec').hidden = !isTrio(sl); if (isTrio(sl)) syncTrioUI(sl);
+    if (sl.card || sl.sign){
+      $('#pImgSlot').checked = !!(sl.cardImg || sl.img); $('#pImgSlot').disabled = !!sl.img;
+      const dark = lum(hexToRgb(sl.bg)) < .5;
+      $('#themeLight').classList.toggle('on', !dark); $('#themeDark').classList.toggle('on', dark);
+    }
+    if (sl.img) syncPhotoUI(sl);
+    $('#note').hidden = !sl.note || !!sl.img || !!editing || !!(sl.card && sl.cardImg) || isTrio(sl);   // no cartão a dica já aparece no espaço da imagem
+    $('#note').textContent = '💡 Foto sugerida: ' + sl.note + '  · clique para carregar';
+    $$('#bgSwatches .bsw[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === sl.bg));
+    $('#bgSwatches .custom').classList.toggle('on', !BG_COLORS.includes(sl.bg));
+    $('#delTextBtn').disabled = !selected || !!editing;
+    $('#clearTextsBtn').disabled = !sl.items.length;
+    $('#tapHint').hidden = sl.items.length > 0 || !!editing;
+    $('#leftBtn').disabled = $('#prevBtn').disabled = cur === 0;
+    $('#rightBtn').disabled = $('#nextBtn').disabled = cur === slides.length - 1;
+  }
+
+  // ================= miniaturas / sequência =================
+  function buildStrip(){
+    strip.innerHTML = '';
+    slides.forEach((sl, i) => {
+      const b = document.createElement('button');
+      b.className = 'thumb' + (i === cur ? ' on' : '') + (sl.note && !sl.img ? ' needs' : '');
+      b.title = (sl.note ? `Story ${i+1} — 💡 ${sl.note}` : `Story ${i+1}`) + '\nCtrl/Shift + clique: selecionar vários';
+      const cv = document.createElement('canvas'); b.appendChild(cv);
+      const n = document.createElement('span'); n.textContent = i + 1; b.appendChild(n);
+      b.onclick = e => thumbClick(e, i);
+      strip.appendChild(b); drawThumb(i, cv);
+    });
+    const add = document.createElement('button'); add.className = 'thumb add'; add.textContent = '+'; add.title = 'Novo story';
+    add.onclick = addSlide; strip.appendChild(add);
+    strip.children[cur]?.scrollIntoView({ block:'nearest', inline:'nearest' });
+    updatePick();
+  }
+  function drawThumb(i, cv){
+    cv = cv || strip.children[i]?.querySelector('canvas'); if (!cv || !slides[i]) return;
+    const sl = slides[i], [w, h] = dimsOf(sl), dpr = window.devicePixelRatio || 1, th = 64, tw = Math.round(th*w/h);
+    cv.style.width = tw + 'px'; cv.style.height = th + 'px'; cv.width = Math.round(tw*dpr); cv.height = Math.round(th*dpr);
+    const c = cv.getContext('2d');
+    withDims(sl, () => { c.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0); drawScene(c, sl, cv.width/W, false); });
+    strip.children[i]?.classList.toggle('needs', !!(sl.note && !sl.img));
+  }
+  let thumbT; function scheduleThumb(i){ clearTimeout(thumbT); thumbT = setTimeout(() => drawThumb(i), 150); }
+
+  function go(i){
+    if (editing) closeEditor();
+    cur = clamp(i, 0, slides.length - 1); selected = null;
+    $$('.thumb').forEach((t, k) => t.classList.toggle('on', k === cur));
+    strip.children[cur]?.scrollIntoView({ block:'nearest', inline:'nearest' });
+    fit();
+  }
+  function addSlide(){ slides.splice(cur + 1, 0, newSlide(S().bg)); cur++; buildStrip(); go(cur); }
+  $('#dupBtn').onclick = () => {
+    const sl = S(), copy = Object.assign(newSlide(sl.bg), { img:sl.img, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items: JSON.parse(JSON.stringify(sl.items)) });
+    slides.splice(cur + 1, 0, copy); cur++; buildStrip(); go(cur); toast('Story duplicado');
+  };
+  $('#delSlideBtn').onclick = () => {
+    if (slides.length === 1) slides = [newSlide()]; else slides.splice(cur, 1);
+    cur = Math.min(cur, slides.length - 1); buildStrip(); go(cur); toast('Story excluído · Ctrl+Z desfaz');
+  };
+  function moveSlide(d){
+    const j = cur + d; if (j < 0 || j >= slides.length) return;
+    [slides[cur], slides[j]] = [slides[j], slides[cur]]; cur = j; buildStrip(); go(cur);
+  }
+  $('#leftBtn').onclick = () => moveSlide(-1);
+  $('#rightBtn').onclick = () => moveSlide(1);
+  $('#clearTextsBtn').onclick = () => { S().items = []; selected = null; render(); toast('Textos apagados · Ctrl+Z desfaz'); };
+
+  // ================= seleção de vários stories =================
+  function thumbClick(e, i){
+    if (pickMode || e.ctrlKey || e.metaKey || e.shiftKey){
+      if (!pickMode){ pickMode = true; picked.clear(); if (e.shiftKey) lastPickIdx = cur; }
+      if (e.shiftKey && lastPickIdx != null){
+        for (let k = Math.min(lastPickIdx, i); k <= Math.max(lastPickIdx, i); k++) picked.add(slides[k]);
+        lastPickIdx = i;
+      } else { const sl = slides[i]; picked.has(sl) ? picked.delete(sl) : picked.add(sl); lastPickIdx = i; }
+      updatePick(); return;
+    }
+    go(i);
+  }
+  function exitPick(){ pickMode = false; picked.clear(); lastPickIdx = null; updatePick(); }
+  function updatePick(){
+    $('#pickbar').hidden = !pickMode; strip.classList.toggle('picking', pickMode);
+    $$('.thumb').forEach((t, k) => { if (slides[k]) t.classList.toggle('picked', picked.has(slides[k])); });
+    $('#pickCount').textContent = picked.size ? `${picked.size} selecionado${picked.size > 1 ? 's' : ''}` : 'Toque nas miniaturas para selecionar';
+    $$('#pickbar .pk').forEach(b => b.disabled = !picked.size);
+    $('#pickAll').textContent = picked.size === slides.length ? 'Desmarcar todos' : 'Selecionar todos';
+  }
+  $('#pickBtn').onclick = () => { pickMode = true; picked.clear(); picked.add(S()); lastPickIdx = cur; updatePick(); };
+  $('#pickCancel').onclick = exitPick;
+  $('#pickAll').onclick = () => { if (picked.size === slides.length) picked.clear(); else slides.forEach(s => picked.add(s)); updatePick(); };
+  $('#pickTexts').onclick = () => { const n = picked.size; picked.forEach(s => s.items = []); selected = null; buildStrip(); render(); toast(`Textos apagados em ${n} stories · Ctrl+Z desfaz`); };
+  $('#pickPhotos').onclick = () => { const n = picked.size; picked.forEach(s => { s.img = null; s.blur = null; }); buildStrip(); fit(); toast(`Fotos retiradas de ${n} stories · Ctrl+Z desfaz`); };
+  $('#pickDel').onclick = () => {
+    const n = picked.size, curSl = S();
+    slides = slides.filter(s => !picked.has(s)); if (!slides.length) slides = [newSlide()];
+    cur = Math.max(0, Math.min(slides.indexOf(curSl) >= 0 ? slides.indexOf(curSl) : cur, slides.length - 1));
+    exitPick(); selected = null; buildStrip(); fit(); toast(`${n} ${n > 1 ? 'stories excluídos' : 'story excluído'} · Ctrl+Z desfaz`);
+  };
+  $('#pickStyle').onclick = () => openStyles();
+
+  // cores de fundo
+  const bgSw = $('#bgSwatches');
+  for (const c of BG_COLORS){
+    const b = document.createElement('button'); b.className = 'bsw'; b.style.background = c; b.dataset.c = c; b.title = c;
+    b.onclick = () => setBg(S(), c); bgSw.appendChild(b);
+  }
+  const bgCustom = document.createElement('label'); bgCustom.className = 'bsw custom'; bgCustom.title = 'Outra cor de fundo';
+  bgCustom.innerHTML = '<input type="color" value="#333333">';
+  bgCustom.querySelector('input').oninput = e => setBg(S(), e.target.value);
+  // no cartão "Post", trocar o fundo também acerta a cor do texto padrão (preto no claro, branco no escuro)
+  function setBg(sl, c){ setBgQuiet(sl, c); render(); }
+  bgSw.appendChild(bgCustom);
+
+  // ================= fotos =================
+  function readImage(file){
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im); im.onerror = () => rej(new Error('decode'));
+      im.src = URL.createObjectURL(file);
+    });
+  }
+  function setPhoto(sl, im){ sl.img = im; sl.blur = null; sl.ph = defPh(); }
+  async function putImages(fileList, start){
+    const files = [...fileList].filter(f => f.type.startsWith('image/'))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
+    if (!files.length){ toast('Nenhuma imagem encontrada'); return; }
+    if (isTrio(slides[start])){ const t = panelTarget; panelTarget = null; return putPanels(files, start, t); }
+    let i = start, ok = 0;
+    for (const f of files){
+      try {
+        const im = await readImage(f);
+        while (slides.length <= i) slides.push(newSlide(slides[slides.length-1].bg));
+        setPhoto(slides[i], im); i++; ok++;
+      } catch { toast(`Não consegui abrir "${f.name}" (se for HEIC, converta para JPG)`); }
+    }
+    if (!ok) return;
+    buildStrip(); fit();
+    toast(ok > 1 ? `${ok} fotos colocadas nos stories ${start+1} a ${start+ok}` : 'Foto adicionada');
+  }
+  // fotos empilhadas: preenche os quadros vazios em ordem (se o post encher, continua no próximo ou cria outro)
+  let panelTarget = null;
+  function newPanelSlide(prev){ return Object.assign(newSlide('#000000'), { look:'trio', np:prev.np || 3, fade:prev.fade, panels:emptyPanels(prev.np || 3) }); }
+  async function putPanels(files, si, pi){
+    const free = sl => sl.panels.findIndex(q => !q.img);
+    if (!slides[si].panels) slides[si].panels = emptyPanels(slides[si].np || 3);
+    if (pi == null) pi = free(slides[si]);
+    let ok = 0;
+    for (const f of files){
+      let im; try { im = await readImage(f); } catch { toast(`Não consegui abrir "${f.name}" (se for HEIC, converta para JPG)`); continue; }
+      while (pi < 0 || pi >= slides[si].panels.length){
+        si++;
+        if (!isTrio(slides[si])) slides.splice(si, 0, newPanelSlide(slides[si - 1]));
+        pi = free(slides[si]);
+      }
+      slides[si].panels[pi] = { img:im, x:0, y:0, s:1 }; ok++;
+      const nx = slides[si].panels.findIndex((q, k) => k > pi && !q.img); pi = nx;
+    }
+    if (!ok) return;
+    buildStrip(); fit();
+    toast(ok > 1 ? `${ok} fotos colocadas nos quadros` : 'Foto colocada');
+  }
+  const fileOne = $('#fileOne'), fileMany = $('#fileMany');
+  $('#slidePhotoBtn').onclick = $('#note').onclick = () => fileOne.click();
+  $('#photosBtn').onclick = () => fileMany.click();
+  fileOne.onchange = () => { if (fileOne.files.length) putImages(fileOne.files, cur); fileOne.value = ''; };
+  fileMany.onchange = () => { if (fileMany.files.length) putImages(fileMany.files, cur); fileMany.value = ''; };
+  $('#removePhotoBtn').onclick = () => { S().img = null; S().blur = null; fit(); };
+  $('#fitPhotoBtn').onclick = () => { S().ph = defPh(); render(); toast('Foto redefinida'); };
+  $('#blurChk').onchange = e => { S().blurBg = e.target.checked; render(); };
+
+  // ----- painel de ajustes da foto -----
+  const pct = v => Math.round(v * 100) + '%';
+  const PH_SLIDERS = [['zoom','s',pct], ['rot','rot',v => (Math.round(v*10)/10) + '°'], ['bri','b',pct], ['con','c',pct], ['sat','sat',pct], ['dark','dark',pct]];
+  for (const [id, key] of PH_SLIDERS){
+    const el = $('#' + id + 'R');
+    el.addEventListener('input', () => {
+      let v = +el.value;
+      if (key === 'rot'){ const near = Math.round(v/90)*90; if (Math.abs(v - near) < 2) v = near; }   // "gruda" em 0°/90°
+      if (key === 's' && Math.abs(v - 1) < .03) v = 1;
+      S().ph[key] = v; render();
+    });
+    el.addEventListener('dblclick', () => { S().ph[key] = defPh()[key]; render(); });
+  }
+  function syncPhotoUI(sl){
+    const ph = { ...defPh(), ...sl.ph };
+    for (const [id, key, fmt] of PH_SLIDERS){
+      const el = $('#' + id + 'R');
+      if (document.activeElement !== el || +el.value !== ph[key]) el.value = ph[key];
+      $('#' + id + 'V').textContent = fmt(ph[key]);
+    }
+    const fit = fitOf(sl);
+    $('#fitContain').classList.toggle('on', fit === 'contain'); $('#fitCover').classList.toggle('on', fit === 'cover');
+    $('#flipX').classList.toggle('on', ph.fx < 0); $('#flipY').classList.toggle('on', ph.fy < 0);
+  }
+  const setFit = f => { const ph = S().ph; ph.fit = f; ph.s = 1; ph.x = 0; ph.y = 0; render(); };
+  $('#fitContain').onclick = () => setFit('contain');
+  $('#fitCover').onclick = () => setFit('cover');
+  $('#centerBtn').onclick = () => { S().ph.x = 0; S().ph.y = 0; render(); };
+  const turn = d => { const ph = S().ph; let r = (ph.rot || 0) + d; r = ((r + 180) % 360 + 360) % 360 - 180; ph.rot = r; render(); };
+  $('#rotL90').onclick = () => turn(-90);
+  $('#rotR90').onclick = () => turn(90);
+  $('#flipX').onclick = () => { S().ph.fx = -(S().ph.fx || 1); render(); };
+  $('#flipY').onclick = () => { S().ph.fy = -(S().ph.fy || 1); render(); };
+  const ARROWS = ['↖','↑','↗','←','•','→','↙','↓','↘'];
+  for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++){
+    const b = document.createElement('button'); b.textContent = ARROWS[(ay+1)*3 + ax + 1];
+    b.title = ax === 0 && ay === 0 ? 'Centralizar' : 'Encostar a foto nesta borda';
+    b.onclick = () => {
+      const sl = S(); if (!sl.img) return;
+      const R = photoRect(sl);
+      sl.ph.x = -ax * (R.bbw - W) / (2*W); sl.ph.y = -ay * (R.bbh - H) / (2*H);
+      render();
+    };
+    $('#anchor').appendChild(b);
+  }
+  $('#adjAllBtn').onclick = () => {
+    const src = S().ph; let n = 0;
+    slides.forEach(s => { if (s === S() || !s.img) return;
+      Object.assign(s.ph, { fit:src.fit, b:src.b, c:src.c, sat:src.sat, dark:src.dark }); s.blurBg = S().blurBg; n++; });
+    buildStrip(); render();
+    toast(n ? `Enquadramento, luz e cor copiados para ${n} ${n > 1 ? 'stories' : 'story'} · Ctrl+Z desfaz` : 'Nenhum outro story tem foto ainda');
+  };
+
+  // ----- painel lateral (gaveta no celular) / navegação -----
+  const side = $('#side'), shade = $('#sideShade');
+  const toggleSide = open => { side.classList.toggle('open', open); shade.classList.toggle('show', open); };
+  $('#sideBtn').onclick = () => toggleSide(!side.classList.contains('open'));
+  shade.onclick = () => toggleSide(false);
+  $('#prevBtn').onclick = () => go(cur - 1);
+  $('#nextBtn').onclick = () => go(cur + 1);
+  $('#newSlideBtn').onclick = () => addSlide();
+  // botões da seção "Projeto" (só no celular) repetem os do cabeçalho
+  $$('[data-proxy]').forEach(b => b.onclick = () => { toggleSide(false); $('#' + b.dataset.proxy).click(); });
+  // ----- barra de ferramentas inferior (celular) -----
+  const openSideAt = sec => {
+    toggleSide(true);
+    if (!sec){ side.scrollTop = 0; return; }
+    sec.open = true;
+    requestAnimationFrame(() => side.scrollTo({ top: sec.offsetTop - 8, behavior: 'smooth' }));
+  };
+  $('#mbPhoto').onclick = () => S().img || isTrio(S()) ? openSideAt(isTrio(S()) ? $('#trioSec') : $('#secFoto')) : fileOne.click();
+  $('#mbText').onclick = () => $('#addBtn').click();
+  $('#mbStyle').onclick = () => $('#styleBtn').click();
+  $('#mbBg').onclick = () => openSideAt($('#secFundo'));
+  $('#mbScript').onclick = () => $('#scriptBtn').click();
+  $('#mbMore').onclick = () => openSideAt(null);
+  const formatM = $('#formatM'); formatM.innerHTML = $('#format').innerHTML;
+  formatM.onchange = e => { toggleSide(false); $('#format').value = e.target.value; $('#format').dispatchEvent(new Event('change')); };
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => {
+    e.preventDefault(); if (!e.dataTransfer?.files?.length) return;
+    // uma foto solta em cima de um quadro vai para ele; várias entram em ordem a partir do primeiro vazio
+    if (isTrio(S()) && e.target === canvas && e.dataTransfer.files.length === 1) panelTarget = panelAt(S(), lp(e).y);
+    putImages(e.dataTransfer.files, cur);
+  });
+  addEventListener('paste', e => {
+    if (editing || $('.modal.open') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    const f = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+    if (f.length){ putImages(f, cur); return; }
+    const t = e.clipboardData?.getData('text') || '';
+    if (t.includes('\n')) openScript(t);
+  });
+
+  // ================= perfil do modelo "Post" =================
+  const STORE_PROF = 'texto-na-foto-perfil';
+  let profT, thumbsT;
+  function saveProfile(){
+    clearTimeout(profT);
+    profT = setTimeout(() => { try { localStorage.setItem(STORE_PROF, JSON.stringify({ name:profile.name, handle:profile.handle,
+      verified:profile.verified, dark:cardThemeDark, avatar:profile.avatarUrl })); } catch {} }, 400);
+  }
+  function drawAvatarPreview(){
+    const cv = $('#avatarCv'), c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    drawAvatar(c, 0, 0, cv.width, POST_THEMES.dark);
+  }
+  // mudou o perfil: redesenha a tela e todas as miniaturas (o perfil aparece em todos os cards)
+  function profileChanged(){
+    drawAvatarPreview(); render(); saveProfile();
+    clearTimeout(thumbsT); thumbsT = setTimeout(() => slides.forEach((s, i) => (s.card || s.sign) && drawThumb(i)), 200);
+  }
+  function setAvatarFromCanvas(cv){ profile.avatar = cv; profile.avatarUrl = cv.toDataURL('image/jpeg', .93); }
+  async function loadAvatar(file){
+    try {
+      const im = await readImage(file), n = 512, cv = document.createElement('canvas'); cv.width = cv.height = n;
+      const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; drawCover(c, im, 0, 0, n, n);
+      setAvatarFromCanvas(cv); profileChanged(); toast('Foto de perfil atualizada');
+    } catch { toast('Não consegui abrir essa imagem (se for HEIC, converta para JPG)'); }
+  }
+  $('#avatarBtn').onclick = () => $('#avatarFile').click();
+  $('#avatarFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadAvatar(f); };
+  $('#pName').oninput = e => { profile.name = e.target.value; profileChanged(); };
+  $('#pHandle').oninput = e => { profile.handle = e.target.value.replace(/\s+/g, ''); profileChanged(); };
+  $('#pHandle').onblur = e => { const h = profile.handle.replace(/^@+/, ''); e.target.value = h ? '@' + h : ''; };
+  $('#pVerified').onchange = e => { profile.verified = e.target.checked; profileChanged(); };
+  $('#pImgSlot').onchange = e => { const sl = S(); sl.cardImg = e.target.checked; if (sl.look === 'revista') applyCard(sl, TEMPLATES.revista); render(); };
+  function syncTrioUI(sl){
+    const box = $('#trioBtns'), key = cur + ':' + sl.panels.map(q => q.img ? imgId(q.img) : 0).join(',');
+    if (box.dataset.k === key) return; box.dataset.k = key;
+    box.innerHTML = sl.panels.map((q, i) => `<button class="btn sm" data-pset="${i}">${q.img ? '🔄' : '📷'} Foto ${i + 1}</button>`
+      + (q.img ? `<button class="btn sm" data-pdel="${i}" title="Tirar a foto ${i + 1}">✕</button>` : '')).join('');
+  }
+  $('#trioBtns').onclick = e => {
+    const b = e.target.closest('button'), sl = S(); if (!b) return;
+    if (b.dataset.pset != null){ panelTarget = +b.dataset.pset; fileOne.click(); }
+    else if (b.dataset.pdel != null){ sl.panels[+b.dataset.pdel] = { img:null, x:0, y:0, s:1 }; render(); }
+  };
+  const setTheme = dark => {
+    cardThemeDark = dark;
+    slides.forEach(sl => { if (sl.card || (sl.sign && !sl.img)) setBgQuiet(sl, ((sl.look === 'revista' ? REV : POST_THEMES)[dark ? 'dark' : 'light']).bg); });
+    profileChanged();
+  };
+  // cartão/destaque: ao trocar o fundo, o texto padrão acompanha (preto no claro, branco no escuro)
+  const SIGN_TEXT = ['#0f0f0f', '#ffffff', '#000000'];
+  function setBgQuiet(sl, c){
+    sl.bg = c;
+    if (sl.look === 'revista'){   // revista: cada papel (título, explicação, assinatura) pega a cor do tema
+      const P = revTheme(sl);
+      sl.items.forEach(it => { const r = REV_ROLE[it.role]; if (r && REV_KNOWN.includes(it.color) && !it.color2) it.color = P[r.col]; });
+      return;
+    }
+    if (!sl.card && !sl.sign) return;
+    const dark = lum(hexToRgb(c)) < .5, t = sl.card ? postTheme(sl).text : dark ? '#ffffff' : '#0f0f0f';
+    const known = sl.card ? POST_TEXT : SIGN_TEXT;
+    if (sl.sign && sl.img) return;
+    sl.items.forEach(it => { if (known.includes(it.color) && !it.color2 && !it.bg) it.color = t; });
+  }
+  $('#themeLight').onclick = () => setTheme(false);
+  $('#themeDark').onclick = () => setTheme(true);
+  (function loadProfile(){
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE_PROF) || 'null'); if (!d) return;
+      Object.assign(profile, { name:d.name ?? profile.name, handle:d.handle ?? profile.handle, verified:!!d.verified });
+      cardThemeDark = !!d.dark;
+      if (d.avatar){ const im = new Image(); im.onload = () => { profile.avatar = im; profile.avatarUrl = d.avatar; drawAvatarPreview(); buildStrip(); render(); }; im.src = d.avatar; }
+    } catch {}
+  })();
+  $('#pName').value = profile.name; $('#pHandle').value = profile.handle ? '@' + profile.handle.replace(/^@+/, '') : ''; $('#pVerified').checked = profile.verified;
+  drawAvatarPreview();
+
+  // ================= formato =================
+  $('#format').onchange = e => { format = e.target.value; buildStrip(); fit(); };
+
+  // ================= textos =================
+  function select(it){ selected = it; render(); }
+  function removeItem(it){ S().items = S().items.filter(x => x !== it); if (selected === it) selected = null; render(); }
+  function newText(x, y, band){
+    const sl = S(), it = { ...baseItem(), x, y, ...lastStyle };
+    if (isTrio(sl)){   // fotos empilhadas: texto embaixo da foto tocada, no estilo dos outros
+      const ref = sl.items[sl.items.length - 1];
+      Object.assign(it, { font: ref?.font || 'jakarta', color:'#ffffff', color2:null, size: ref?.size || .033, align:'center', bg:0, shape:'linhas', rot:0,
+                          band: band ?? panelAt(sl, y * H) });
+    }
+    if (sl.card){   // no cartão: novo parágrafo no fim, com o estilo do texto do post
+      const ref = sl.items[sl.items.length - 1];
+      Object.assign(it, { font: ref?.font || 'simples', color: ref && !ref.color2 ? ref.color : postTheme(sl).text, color2:null,
+                          size: ref?.size || .042, align:'left', bg:0, shape:'linhas', rot:0 });
+      if (sl.look === 'revista'){ it.role = 'body'; styleRevItem(sl, it); }
+    }
+    sl.items.push(it); openEditor(it);
+  }
+  $('#addBtn').onclick = () => newText(0.5, 0.5);
+  $('#delTextBtn').onclick = () => selected && removeItem(selected);
+
+  function hit(p){
+    const items = S().items;
+    for (let i = items.length - 1; i >= 0; i--){
+      const it = items[i], L = layout(ctx, it);
+      const dx = p.x - it.x*W, dy = p.y - it.y*H, cs = Math.cos(-it.rot), sn = Math.sin(-it.rot);
+      const lx = dx*cs - dy*sn, ly = dx*sn + dy*cs, tol = 8/cssScale;
+      if (Math.abs(lx) <= L.colW/2 + L.padX + tol && Math.abs(ly) <= L.boxH/2 + L.padY + tol) return it;
+    }
+    return null;
+  }
+
+  // ================= gestos =================
+  const ptrs = new Map(); let g = null;
+  const lp = e => { const r = canvas.getBoundingClientRect();
+    return { x:(e.clientX - r.left)/r.width*W, y:(e.clientY - r.top)/r.height*H, cx:e.clientX, cy:e.clientY }; };
+  function overTrash(x, y){ const r = trash.getBoundingClientRect(); return x > r.left-20 && x < r.right+20 && y > r.top-20 && y < r.bottom+20; }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    const p = lp(e); ptrs.set(e.pointerId, p);
+    const sl = S();
+    if (ptrs.size === 1){
+      const it = hit(p);
+      if (it){ if (!sl.card){ sl.items.splice(sl.items.indexOf(it), 1); sl.items.push(it); }   // no cartão a ordem dos parágrafos importa
+               select(it);
+               g = { t:'drag', it, p0:p, x0:it.x, y0:it.y, moved:false }; }
+      else g = { t:'empty', p0:p, moved:false, hadSel:!!selected, ph0:{ ...sl.ph },
+                 pi: isTrio(sl) ? panelAt(sl, p.y) : -1, pp0: isTrio(sl) ? { ...(sl.panels?.[panelAt(sl, p.y)] || {}) } : null,
+                 inImg: !!(sl.card && inRect(p, sl._card?.img)), inAvatar: !!(sl.card && inRect(p, sl._card?.avatar)) };
+    } else if (ptrs.size === 2){
+      const it = g?.it || selected;
+      trash.classList.remove('show','hot'); guide = null;
+      const [a, b] = [...ptrs.values()];
+      const base = { d0:Math.hypot(b.x-a.x, b.y-a.y), a0:Math.atan2(b.y-a.y, b.x-a.x), c0:{ x:(a.x+b.x)/2, y:(a.y+b.y)/2 } };
+      if (it) g = { t:'pinch', it, ...base, s0:it.size, r0:it.rot, x0:it.x, y0:it.y };
+      else if (isTrio(sl) && sl.panels?.[g?.pi ?? -1]?.img) g = { t:'tpinch', ...base, pi:g.pi, s0:sl.panels[g.pi].s };
+      else if (sl.img) g = { t:'ppinch', ...base, s0:sl.ph.s, x0:sl.ph.x, y0:sl.ph.y, r0:sl.ph.rot || 0 };
+      else g = { t:'idle' };
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    const p = lp(e);
+    if (!ptrs.has(e.pointerId)){
+      if (e.pointerType !== 'mouse') return;
+      const sl = S(), C = sl._card;
+      canvas.style.cursor = hit(p) ? 'grab'
+        : isTrio(sl) ? (sl.panels?.[panelAt(sl, p.y)]?.img ? 'move' : 'pointer')
+        : sl.card ? (inRect(p, C?.avatar) || (inRect(p, C?.img) && !sl.img) ? 'pointer' : inRect(p, C?.img) ? 'move' : 'text')
+        : (sl.img ? 'move' : 'text');
+      return;
+    }
+    ptrs.set(e.pointerId, p);
+    if (!g) return;
+    const sl = S();
+    if (g.t === 'drag'){
+      if (!g.moved && Math.hypot(p.cx - g.p0.cx, p.cy - g.p0.cy) > 5){ g.moved = true; trash.classList.add('show'); }
+      if (!g.moved) return;
+      let x = g.x0 + (p.x - g.p0.x)/W, y = g.y0 + (p.y - g.p0.y)/H;
+      guide = { x: Math.abs(x - .5) < .012, y: Math.abs(y - .5) < .012 };
+      if (guide.x) x = .5; if (guide.y) y = .5;
+      if (sl.card || isTrio(sl)){ guide = null; cardDrag = g.it; }
+      g.it.x = x; g.it.y = y;
+      g.over = overTrash(p.cx, p.cy); trash.classList.toggle('hot', g.over);
+      canvas.style.cursor = 'grabbing'; render();
+    } else if ((g.t === 'pinch' || g.t === 'ppinch') && ptrs.size >= 2){
+      const [a, b] = [...ptrs.values()];
+      const k = Math.hypot(b.x-a.x, b.y-a.y) / g.d0, cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
+      if (g.t === 'pinch'){
+        let r = g.r0 + Math.atan2(b.y-a.y, b.x-a.x) - g.a0; const n = Math.atan2(Math.sin(r), Math.cos(r));
+        if (Math.abs(n) < 0.05) r -= n;   // "gruda" na horizontal
+        g.it.size = clamp(g.s0 * k, 0.015, 0.4); g.it.rot = r;
+        g.it.x = g.x0 + (cx - g.c0.x)/W; g.it.y = g.y0 + (cy - g.c0.y)/H;
+      } else {
+        sl.ph.s = clamp(g.s0 * k, 0.2, 5); sl.ph.x = g.x0 + (cx - g.c0.x)/W; sl.ph.y = g.y0 + (cy - g.c0.y)/H;
+        let r = g.r0 + (Math.atan2(b.y-a.y, b.x-a.x) - g.a0) * 180/Math.PI;
+        r = ((r + 180) % 360 + 360) % 360 - 180; const near = Math.round(r/90)*90;
+        sl.ph.rot = Math.abs(r - near) < 3 ? near : r;   // "gruda" em 0°/90°
+      }
+      render();
+    } else if (g.t === 'tpinch' && ptrs.size >= 2){
+      const [a, b] = [...ptrs.values()];
+      sl.panels[g.pi].s = clamp(g.s0 * Math.hypot(b.x-a.x, b.y-a.y) / g.d0, 1, 5); render();
+    } else if (g.t === 'empty'){
+      if (!g.moved && Math.hypot(p.cx - g.p0.cx, p.cy - g.p0.cy) > 5) g.moved = true;
+      const q = isTrio(sl) ? sl.panels?.[g.pi] : null;
+      if (g.moved && q?.img){ q.x = g.pp0.x + (p.x - g.p0.x)/W; q.y = g.pp0.y + (p.y - g.p0.y)/H; render(); }   // enquadra a foto do quadro
+      else if (g.moved && sl.img && !isTrio(sl) && (!sl.card || g.inImg)){ sl.ph.x = g.ph0.x + (p.x - g.p0.x)/W; sl.ph.y = g.ph0.y + (p.y - g.p0.y)/H; render(); }
+    }
+  });
+
+  function up(e){
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    const ok = e.type === 'pointerup';
+    if (g?.t === 'drag'){
+      trash.classList.remove('show','hot'); guide = null;
+      if (g.moved && g.over) removeItem(g.it);
+      else if (!g.moved && ok) openEditor(g.it);
+      else if (g.moved && S().card) S().items.sort((a, b) => a.y - b.y);   // soltou no meio de outros parágrafos: muda a ordem
+      else if (g.moved && isTrio(S())) g.it.band = panelAt(S(), g.it.y * H);   // soltou em outra foto: o texto muda de foto
+      cardDrag = null; g = null;
+    } else if (g?.t === 'empty'){
+      if (!g.moved && ok){
+        if (isTrio(S()) && g.pi >= 0){
+          if (!S().panels?.[g.pi]?.img){ panelTarget = g.pi; fileOne.click(); }
+          else if (g.hadSel) select(null); else newText(.5, .5, g.pi);
+        }
+        else if (g.inAvatar) $('#avatarFile').click();
+        else if (g.inImg && !S().img) fileOne.click();
+        else if (g.inImg) select(null);
+        else if (g.hadSel) select(null); else newText(g.p0.x/W, g.p0.y/H);
+      }
+      g = null;
+    }
+    if (ptrs.size === 0) g = null;
+    render();
+  }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+
+  canvas.addEventListener('wheel', e => {
+    const p = lp(e), it = hit(p) || selected, sl = S();
+    if (sl.card && !it && !inRect(p, sl._card?.img)) return;   // no cartão, a roda só dá zoom dentro do quadro da imagem
+    if (isTrio(sl) && !it){
+      const q = sl.panels?.[panelAt(sl, p.y)]; if (!q?.img) return;
+      e.preventDefault(); q.s = clamp(q.s * Math.exp(-e.deltaY * 0.0015), 1, 5); render(); return;
+    }
+    if (it){
+      e.preventDefault(); selected = it;
+      if (e.shiftKey || e.altKey) it.rot += (e.deltaY || e.deltaX) * 0.003;
+      else it.size = clamp(it.size * Math.exp(-e.deltaY * 0.0015), 0.015, 0.4);
+    } else if (sl.img){
+      e.preventDefault();
+      if (e.shiftKey || e.altKey){ let r = (sl.ph.rot || 0) + (e.deltaY || e.deltaX) * 0.08; sl.ph.rot = ((r + 180) % 360 + 360) % 360 - 180; }
+      else sl.ph.s = clamp(sl.ph.s * Math.exp(-e.deltaY * 0.0015), 0.2, 5);
+    }
+    else return;
+    render();
+  }, { passive:false });
+
+  addEventListener('keydown', e => {
+    if (editing){
+      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))){ e.preventDefault(); closeEditor(); }
+      return;
+    }
+    if ($('.modal.open')){ if (e.key === 'Escape') closeModals(); return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && k === 'y'){ e.preventDefault(); redo(); return; }
+    if (e.key === 'Escape' && pickMode){ exitPick(); return; }
+    if (e.key === 'ArrowRight'){ go(cur + 1); return; }
+    if (e.key === 'ArrowLeft'){ go(cur - 1); return; }
+    if (!selected) return;
+    if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); removeItem(selected); }
+    else if (e.key === 'Enter'){ e.preventDefault(); openEditor(selected); }
+  });
+
+  // ================= desfazer / refazer =================
+  // Uma "foto" do projeto é guardada sempre que algo muda e a tela fica parada (sem dedo/mouse pressionado e fora do modo de edição).
+  const hist = []; let hIdx = -1, commitT, imgSeq = 0;
+  const imgId = im => im ? (im._hid ||= ++imgSeq) : 0;
+  function snap(){ return { format, cur, slides: slides.map(s => ({ img:s.img, bg:s.bg, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) })) }; }
+  const keyOf = st => JSON.stringify([st.format, st.slides.map(s => [imgId(s.img), s.bg, s.note, s.ph, s.blurBg, s.card, s.cardImg, s.sign, s.look, s.np, s.fade, (s.panels || []).map(q => [imgId(q.img), q.x, q.y, q.s]), s.items])]);
+  function commit(){
+    if (editing || ptrs.size) return;
+    const st = snap(), k = keyOf(st);
+    if (hIdx >= 0 && hist[hIdx].k === k) return;
+    hist.splice(hIdx + 1); hist.push({ s:st, k });
+    if (hist.length > 150) hist.shift();
+    hIdx = hist.length - 1; updateUndoUI();
+  }
+  function scheduleCommit(){ clearTimeout(commitT); commitT = setTimeout(commit, 350); }
+  function applySnap(st, at){
+    format = st.format;
+    slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
+    cur = clamp(at, 0, slides.length - 1); selected = null; $('#format').value = format;
+    exitPick(); buildStrip(); fit();
+  }
+  function undo(){
+    if (editing) closeEditor();
+    clearTimeout(commitT); commit();
+    if (hIdx <= 0){ toast('Nada para desfazer'); return; }
+    const at = hist[hIdx].s.cur; hIdx--; applySnap(hist[hIdx].s, at); updateUndoUI(); toast('↶ Desfeito', 1200);
+  }
+  function redo(){
+    if (hIdx >= hist.length - 1){ toast('Nada para refazer'); return; }
+    hIdx++; applySnap(hist[hIdx].s, hist[hIdx].s.cur); updateUndoUI(); toast('↷ Refeito', 1200);
+  }
+  function updateUndoUI(){ $('#undoBtn').disabled = hIdx <= 0; $('#redoBtn').disabled = hIdx >= hist.length - 1; }
+  $('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
+
+  // ================= modo de edição (igual aos Stories) =================
+  const alignSVG = a => {
+    const ln = (y, w) => { if (a === 'justify') w = y === 18 ? 9 : 16; const x = a === 'left' || a === 'justify' ? 4 : a === 'right' ? 20 - w : 12 - w/2; return `<path d="M${x} ${y}h${w}"/>`; };
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">${ln(6,16)}${ln(10,10)}${ln(14,16)}${ln(18,10)}</svg>`;
+  };
+  const SHAPES = ['linhas','bloco','faixa'];
+  const shapeSVG = s => `<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff">${
+    s === 'linhas' ? '<rect x="4" y="5" width="16" height="6" rx="2.5"/><rect x="7" y="13" width="10" height="6" rx="2.5"/>'
+    : s === 'bloco' ? '<rect x="5" y="5" width="14" height="14"/>' : '<rect x="1" y="7" width="22" height="10"/>'}</svg>`;
+  const fontsRow = $('#fonts'), colorsRow = $('#colors');
+  for (const [k, f] of Object.entries(FONTS)){
+    const b = document.createElement('button'); b.className = 'chip'; b.dataset.font = k; b.textContent = f.label;
+    b.style.fontFamily = f.family; b.style.fontWeight = f.weight; b.style.fontStyle = f.style || 'normal';
+    b.onclick = () => { editing.font = k; syncEditor(); };
+    fontsRow.appendChild(b);
+  }
+  // com um trecho selecionado, a cor vai só para ele; sem seleção, vai para o texto todo
+  let selRange = null;
+  function setColor(c){
+    if (selRange){ paintSpan(editing, selRange.s, selRange.e, c); return; }
+    if (editing.color2 && editSlot === 1) editing.color2 = c; else editing.color = c;
+  }
+  function readSel(){
+    if (!editing || document.activeElement !== ta) return;      // ao tocar num botão a caixa perde o foco: guarda a última seleção
+    const s = ta.selectionStart, e = ta.selectionEnd;
+    selRange = e > s ? { s, e } : null; updateSpanUI();
+  }
+  ['select', 'keyup', 'mouseup', 'touchend'].forEach(ev => ta.addEventListener(ev, readSel));
+  document.addEventListener('selectionchange', readSel);
+  function updateSpanUI(){
+    if (!editing) return;
+    const has = !!editing.spans?.length, tip = $('#spanTip');
+    tip.classList.toggle('on', !!selRange);
+    tip.textContent = selRange ? `🎯 Cor só no trecho selecionado (${selRange.e - selRange.s} letras)`
+      : coarse ? 'Dica: selecione um trecho do texto para pintar só ele' : 'Dica: selecione um trecho do texto (arrastando o mouse) para pintar só ele';
+    const hasC = !!editing.spans?.some(z => z.c);
+    $('#spanClear').hidden = !selRange || !hasC;
+    $('#spanAll').hidden = !!selRange || !has;
+    $('#spanBold').hidden = !selRange;
+    if (selRange){
+      const allB = [...Array(selRange.e - selRange.s).keys()].every(k => editing.spans?.some(z => z.b && z.s <= selRange.s + k && selRange.s + k < z.e));
+      $('#spanBold').classList.toggle('on', allB); $('#spanBold').dataset.on = allB ? '1' : '';
+    }
+  }
+  ['mousedown', 'pointerdown'].forEach(ev => $('#spanBold').addEventListener(ev, e => e.preventDefault()));   // não tira a seleção do texto
+  $('#spanBold').onclick = () => { if (selRange){ boldSpan(editing, selRange.s, selRange.e, !$('#spanBold').dataset.on); syncEditor(); updateSpanUI(); } };
+  $('#spanClear').onclick = () => { if (selRange){ paintSpan(editing, selRange.s, selRange.e, null); syncEditor(); } };
+  $('#spanAll').onclick = () => { editing.spans = []; syncEditor(); };   // tira cores e negritos de trecho
+  for (const c of COLORS){
+    const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.dataset.color = c;
+    b.onclick = () => { setColor(c); syncEditor(); };
+    colorsRow.appendChild(b);
+  }
+  // no computador, clicar numa cor não tira o foco (a seleção continua visível)
+  colorsRow.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  $('#spanRow').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  const custom = document.createElement('label'); custom.className = 'sw custom'; custom.title = 'Outra cor';
+  custom.innerHTML = '<input type="color" value="#ff66cc">';
+  custom.querySelector('input').oninput = e => { setColor(e.target.value); syncEditor(false); };
+  colorsRow.appendChild(custom);
+  for (const [a, b] of GRADS){
+    const btn = document.createElement('button'); btn.className = 'sw'; btn.style.background = `linear-gradient(90deg,${a},${b})`;
+    btn.title = 'Degradê pronto';
+    btn.onclick = () => { editing.color = a; editing.color2 = b; syncEditor(); };
+    $('#gradPresets').appendChild(btn);
+  }
+  $$('.slot').forEach(b => b.onclick = () => { editSlot = +b.dataset.slot; syncEditor(); });
+  $('#dirBtn').onclick = () => { editing.gdir = editing.gdir === 'v' ? 'h' : 'v'; syncEditor(); };
+  $('#gradBtn').onclick = () => {
+    if (editing.color2){ editing.color2 = null; editSlot = 0; }
+    else {
+      const pre = GRADS.find(([a]) => a === editing.color);
+      editing.color2 = pre ? pre[1] : (editing.color === '#ffffff' ? '#ff2d55' : '#ffffff');
+      editSlot = 1;
+    }
+    syncEditor();
+  };
+  $('#alignBtn').onclick = () => { const o = ['center','left','right','justify']; editing.align = o[(o.indexOf(editing.align)+1) % 4]; syncEditor(); };
+  $('#bgBtn').onclick = () => { editing.bg = (editing.bg + 1) % 3; syncEditor(); };
+  $('#shapeBtn').onclick = () => { editing.shape = SHAPES[(SHAPES.indexOf(editing.shape || 'linhas') + 1) % 3]; syncEditor(); };
+  $('#size').oninput = e => { editing.size = +e.target.value; syncEditor(false); };
+  $('#doneBtn').onclick = closeEditor;
+  editorEl.addEventListener('click', e => { if (e.target === editorEl || e.target.id === 'ed-mid') closeEditor(); });
+  let taPrev = '';
+  ta.addEventListener('input', () => { shiftSpans(editing, taPrev, ta.value); taPrev = ta.value; readSel(); layoutTA(); render(); });
+
+  function openEditor(it){
+    editing = it; selected = it; ta.value = taPrev = it.text; editSlot = 0; selRange = null;
+    editorEl.classList.add('open');
+    fitEditorToViewport();
+    syncEditor();
+    requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  }
+  // Teclado virtual: o editor ocupa só a parte visível da tela, para as fontes e cores não ficarem escondidas atrás do teclado.
+  const vv = window.visualViewport;
+  function fitEditorToViewport(){
+    if (!vv || !coarse) return;
+    if (!editing){ editorEl.style.top = editorEl.style.height = editorEl.style.bottom = ''; return; }
+    Object.assign(editorEl.style, { top: vv.offsetTop + 'px', height: vv.height + 'px', bottom: 'auto' });
+    layoutTA(); render();
+  }
+  if (vv){ vv.addEventListener('resize', fitEditorToViewport); vv.addEventListener('scroll', fitEditorToViewport); }
+  function closeEditor(){
+    if (!editing) return;
+    const it = editing; editing = null; selected = null;
+    it.text = ta.value.replace(/\s+$/, ''); selRange = null;
+    if (it.spans){ it.spans = it.spans.map(z => ({ ...z, e: Math.min(z.e, it.text.length) })).filter(z => z.e > z.s); if (!it.spans.length) delete it.spans; }
+    editorEl.classList.remove('open'); ta.blur(); fitEditorToViewport();
+    if (!it.text.trim()) removeItem(it);
+    else lastStyle = { font:it.font, color:it.color, color2:it.color2, gdir:it.gdir || 'h', bg:it.bg, shape:it.shape || 'linhas', align:it.align };
+    render();
+  }
+  function syncEditor(refocus = true){
+    const it = editing; if (!it) return;
+    const grad = !!it.color2; if (!grad) editSlot = 0;
+    updateSpanUI();
+    const selSpan = selRange && it.spans?.find(z => z.s <= selRange.s && z.e >= selRange.e);
+    const active = selRange ? (selSpan ? selSpan.c : null) : grad && editSlot === 1 ? it.color2 : it.color;
+    fontsRow.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.font === it.font));
+    colorsRow.querySelectorAll('.sw[data-color]').forEach(b => b.classList.toggle('on', b.dataset.color === active));
+    custom.classList.toggle('on', !!active && !COLORS.includes(active));
+    $('#gradBtn').classList.toggle('on', grad); $('#gradRow').hidden = !grad;
+    $$('.slot').forEach(b => { const k = +b.dataset.slot; b.classList.toggle('on', k === editSlot); b.querySelector('i').style.background = k ? (it.color2 || '#fff') : it.color; });
+    $('#dirBtn').textContent = it.gdir === 'v' ? '↕ Vertical' : '↔ Horizontal';
+    $('#alignBtn').innerHTML = alignSVG(it.align);
+    $('#alignBtn').title = 'Alinhamento: ' + ({ center:'centralizado', left:'à esquerda', right:'à direita', justify:'justificado' }[it.align] || '') + ' (toque para trocar)';
+    $('#bgBtn').firstElementChild.className = 'bgicon m' + it.bg;
+    $('#shapeBtn').hidden = !it.bg; $('#shapeBtn').innerHTML = shapeSVG(it.shape || 'linhas');
+    $('#size').value = it.size;
+    layoutTA(); render();
+    if (refocus && !coarse) ta.focus();
+  }
+  // A caixa de texto real fica invisível por cima da prévia desenhada no canvas: o cursor fica no lugar certo e o visual é o final.
+  function layoutTA(){
+    const it = editing; if (!it) return;
+    const f = FONTS[it.font], k = cssScale, fs = it.size * W * k, fill = palette(it).fill[0];
+    const L = layout(ctx, { ...it, text: ta.value });
+    const width = ta.value.trim() ? (L.colW + 2*L.padX) * k + 3 : (MAXW*W + 2*L.padX) * k;
+    Object.assign(ta.style, {
+      fontFamily: f.family, fontWeight: f.weight, fontStyle: f.style || 'normal', fontSize: fs + 'px', lineHeight: (fs*f.lh) + 'px',
+      letterSpacing: (f.spacing*fs) + 'px', textTransform: f.upper ? 'uppercase' : 'none', textAlign: it.align,
+      padding: `${L.padY*k}px ${L.padX*k}px`, width: width + 'px', caretColor: fill,
+    });
+    ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
+  }
+  function drawPreview(){
+    const dpr = window.devicePixelRatio || 1, r = editorEl.getBoundingClientRect();
+    const cw = Math.round(r.width*dpr), ch = Math.round(r.height*dpr);
+    if (pv.width !== cw || pv.height !== ch){ pv.width = cw; pv.height = ch; }
+    pctx.setTransform(1,0,0,1,0,0); pctx.clearRect(0, 0, cw, ch);
+    const t = ta.getBoundingClientRect(), k = dpr * cssScale;
+    pctx.setTransform(k, 0, 0, k, 0, 0);
+    const cx = (t.left - r.left + t.width/2)/cssScale, cy = (t.top - r.top + t.height/2)/cssScale;
+    if (S().card){   // no cartão "Post": mostra o texto sobre a cor do cartão, para dar para ler
+      const pw = t.width/cssScale + W*.04, ph = t.height/cssScale + W*.03;
+      pctx.fillStyle = S().bg; pctx.beginPath(); rr(pctx, cx - pw/2, cy - ph/2, pw, ph, W*.025); pctx.fill();
+      flatText = true;
+    } else flatText = !S().img && !isTrio(S());
+    drawItem(pctx, { ...editing, text: ta.value }, cx, cy, 0, k);
+    flatText = false;
+  }
+
+  // ================= roteiro: leitura =================
+  const H1 = /^\s*#{1,6}\s*(.*)$/;
+  const H2 = /^\s*(?:story|stories|slide|tela|card|cena)\s*\d+\s*(?:[:.)\-–—]\s*(.*))?$/i;
+  const OPT_RE = /\b(modelo|fundo|fonte|cores|cor|degrade|caixa|forma|formato|estilo|alinhamento|alinhar|posicao|tamanho|imagem|foto|destaque|realce)\s*[:=]/g;
+  const OPT_KEY = { cores:'cor', degrade:'cor', estilo:'caixa', formato:'forma', alinhamento:'alinhar', foto:'imagem', realce:'destaque' };
+
+  function colorOf(v){
+    v = norm(v).trim().replace(/[.;]$/, '');
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v)) return v.length === 4 ? '#' + [...v.slice(1)].map(c => c + c).join('') : v;
+    return NAMED[v] || null;
+  }
+  function colorsOf(v){
+    let parts = String(v).split(/\s*(?:->|→|>|,|\/|\+|\s+e\s+|\s+para\s+)\s*/i).map(colorOf).filter(Boolean);
+    if (!parts.length) parts = String(v).split(/\s+/).map(colorOf).filter(Boolean);
+    return parts.slice(0, 2);
+  }
+  function tplOf(v){
+    const n = norm(v || '').replace(/[^a-z0-9]/g, '');
+    if (!n) return null;
+    const keys = Object.keys(TEMPLATES).sort((a, b) => b.length - a.length);   // "editorial2" antes de "editorial"
+    return keys.find(k => k === n || (TEMPLATES[k].alias || []).some(a => n.includes(a)))
+        || keys.find(k => n.includes(k))
+        || keys.find(k => norm(TEMPLATES[k].name).replace(/[^a-z0-9]/g, '').startsWith(n)) || null;
+  }
+  function parseOpts(s){
+    s = s.normalize('NFC'); const n = norm(s), o = {};
+    const ms = [...n.matchAll(OPT_RE)];
+    ms.forEach((m, i) => {
+      const a = m.index + m[0].length, b = i + 1 < ms.length ? ms[i+1].index : s.length;
+      const v = s.slice(a, b).replace(/^[\s,;|]+|[\s,;|]+$/g, '');
+      if (v) o[OPT_KEY[m[1]] || m[1]] = v;
+    });
+    return o;
+  }
+  function optLine(l){
+    const m = l.trim().match(/^[\[{](.*)[\]}]$/); if (!m) return null;
+    const o = parseOpts(m[1]); return Object.keys(o).length ? o : null;
+  }
+  function parseScript(src){
+    let lines = src.replace(/\r/g, '').split('\n')
+      .filter(l => !/^\s*```/.test(l))
+      .map(l => l.replace(/\*\*/g, '*').replace(/__/g, '').replace(/\s+$/, ''));
+    const isSep = l => /^\s*(-{3,}|={3,}|\*{3,}|_{3,})\s*$/.test(l);
+    if (!lines.some(l => H1.test(l) || H2.test(l))){
+      if (lines.some(isSep)) lines = ['#', ...lines.map(l => isSep(l) ? '#' : l)];
+      else {
+        // sem marcação: cada parágrafo vira um story
+        const blocks = []; let b = [];
+        for (const l of lines){ if (!l.trim()){ if (b.length) blocks.push(b); b = []; } else b.push(l); }
+        if (b.length) blocks.push(b);
+        const out = []; let carry = [], seenText = false;
+        for (const bl of blocks){
+          if (bl.every(optLine)){ if (!seenText) out.push(...bl, ''); else carry.push(...bl); continue; }
+          seenText = true; out.push('#', ...carry, ...bl, ''); carry = [];
+        }
+        lines = out;
+      }
+    }
+    const stories = [], defaults = {};
+    let st = null, block = [], bOpts = null;
+    const startStory = () => { st = { texts:[], o:{}, fundo:null, imagem:'' }; stories.push(st); };
+    const storyOpts = o => { if (o.fundo){ const c = colorOf(o.fundo); if (c) st.fundo = c; } if (o.imagem) st.imagem = o.imagem; };
+    const flush = () => {
+      const t = block.join('\n').trim(); block = [];
+      if (st && t){ st.texts.push({ text:t, o:{ ...defaults, ...st.o, ...(bOpts || {}) } }); bOpts = null; }
+    };
+    for (const l of lines){
+      const m1 = l.match(H1), m2 = !m1 && l.match(H2);
+      if (m1 || m2){
+        flush(); bOpts = null; startStory();
+        let rest = ((m1 || m2)[1] || '').trim();
+        const om = rest.match(/[\[{](.*)[\]}]/);
+        if (om){ const o = parseOpts(om[1]); storyOpts(o); st.o = o; rest = rest.replace(om[0], '').trim(); }
+        if (m2 && rest) block.push(rest);
+        continue;
+      }
+      const o = optLine(l);
+      if (o){
+        if (!st){ Object.assign(defaults, o); continue; }
+        flush(); storyOpts(o); bOpts = { ...(bOpts || {}), ...o }; continue;
+      }
+      if (!l.trim()){ flush(); continue; }
+      if (!st) startStory();
+      block.push(l.replace(/^\s*(texto|text|frase|legenda)\s*\d*\s*:\s*/i, '').trim());
+    }
+    flush();
+    return { stories: stories.filter(s => s.texts.length || s.fundo || s.imagem), defaults, tpl: tplOf(defaults.modelo) };
+  }
+
+  // ================= estilos automáticos =================
+  function sizeFor(spec, t){
+    if (typeof spec === 'number') return spec;
+    const n = t.length;
+    if (spec === 'frase') return n <= 40 ? .072 : n <= 80 ? .058 : n <= 130 ? .05 : .044;
+    if (spec === 'big') return n <= 12 ? .14 : n <= 25 ? .11 : n <= 50 ? .085 : .065;
+    if (spec === 'title') return n <= 15 ? .1 : n <= 30 ? .085 : n <= 60 ? .07 : .058;
+    return n <= 60 ? .058 : n <= 140 ? .05 : .044;
+  }
+  function roleOf(items, i){
+    const t = items[i].text;
+    if (i === 0 && items.length > 1 && t.length <= 80) return 'title';
+    if (items.length === 1 && t.length <= 40) return 'title';
+    return 'body';
+  }
+  // opções escritas no roteiro (sempre têm prioridade sobre o estilo)
+  function applyOpts(it, o){
+    if (o.fonte){
+      const k = norm(o.fonte).replace(/[^a-z]/g, '');
+      const map = { classico:'classico', classic:'classico', leve:'leve', fina:'leve', simples:'simples', normal:'simples', regular:'simples', grotesca:'grotesca', grotesk:'grotesca', jakarta:'grotesca', serifa:'serifa', serif:'serifa', elegante:'serifa',
+                    moderno:'moderno', modern:'moderno', neon:'neon', maquina:'maquina', maquinadeescrever:'maquina', typewriter:'maquina', forte:'forte', strong:'forte' };
+      if (map[k]) it.font = map[k];
+    }
+    if (o.cor){ const cs = colorsOf(o.cor); if (cs[0]){ it.color = cs[0]; it.color2 = cs[1] || null; } }
+    if (o.caixa){ const v = norm(o.caixa); it.bg = /transl|transp|vidro|semi/.test(v) ? 2 : /solid|cheia|preench|sim/.test(v) ? 1 : 0; }
+    if (o.forma){ const v = norm(o.forma); it.shape = /faixa|larg|inteir/.test(v) ? 'faixa' : /bloco|ret|quadr/.test(v) ? 'bloco' : 'linhas'; }
+    if (o.alinhar){ const v = norm(o.alinhar); it.align = /justif/.test(v) ? 'justify' : /esq|left/.test(v) ? 'left' : /dir|right/.test(v) ? 'right' : 'center'; }
+    if (o.tamanho){
+      const v = norm(o.tamanho), n = parseFloat(v.replace(',', '.'));
+      it.size = !isNaN(n) ? clamp(n < 1 ? n : n/100, .02, .3)
+        : /enorme|gigante|muito grande|maximo/.test(v) ? .13 : /grande/.test(v) ? .095 : /peq/.test(v) ? .045 : /med/.test(v) ? .065 : it.size;
+    }
+    if (o.posicao){
+      const v = norm(o.posicao), n = parseFloat(v);
+      it._pos = !isNaN(n) ? clamp(n > 1 ? n/100 : n, .05, .95)
+        : /topo|cima|alto|superior/.test(v) ? .2 : /base|baixo|rodape|inferior/.test(v) ? .8 : .5;
+    }
+  }
+  // empilha os textos sem posição definida (no centro, no topo ou na base)
+  function stack(sl, place = 'center', gapK = .025){
+    withDims(sl, () => {
+      const free = sl.items.filter(it => it._pos == null);
+      const hs = free.map(it => { const L = layout(ctx, it); return L.boxH + 2*L.padY; });
+      const gap = H * gapK, tot = hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, hs.length - 1);
+      let y = place === 'top' && tot < H*.75 ? H*.15 : place === 'bottom' && tot < H*.75 ? H*.85 - tot : H/2 - tot/2;
+      free.forEach((it, i) => { it.y = (y + hs[i]/2) / H; y += hs[i] + gap; });
+      sl.items.forEach(it => { if (it._pos != null) it.y = it._pos; delete it._pos; });
+    });
+  }
+  function applyTemplate(sl, key){
+    const T = TEMPLATES[key] || TEMPLATES.classico;
+    if (T.card) return applyCard(sl, T);
+    if (T.trio) return applyTrio(sl, T);
+    if (sl.card){ sl.card = false; if (sl.bg === POST_THEMES.light.bg || sl.bg === REV.light.bg) sl.bg = '#000000'; }   // saindo do modo cartão
+    if (isTrio(sl)){ const p0 = sl.panels?.find(q => q.img); if (!sl.img && p0) setPhoto(sl, p0.img); }      // saindo das fotos empilhadas: a 1ª vira a foto
+    delete sl.look;
+    // modelo com @ embaixo da frase ("Destaque"): fundo branco (ou preto no tema escuro) quando não há foto
+    const wasSign = sl.sign; sl.sign = !!T.sign;
+    if (T.sign && !wasSign && !sl.img) sl.bg = cardThemeDark ? '#000000' : '#ffffff';
+    if (!T.sign && wasSign && sl.bg === '#ffffff') sl.bg = '#000000';
+    const bgL = sl.img ? 0.25 : lum(hexToRgb(sl.bg));
+    sl.items.forEach((it, i) => {
+      const st = T[roleOf(sl.items, i)];
+      Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
+                          align:st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
+      delete it.mw;
+      if (!it.bg && !it.color2){   // contraste com o fundo do story
+        const l = lum(hexToRgb(it.color));
+        if (l > .6 && bgL > .6) it.color = '#000000'; else if (l < .35 && bgL < .35) it.color = '#ffffff';
+      }
+      if (it.src) applyOpts(it, it.src);
+    });
+    stack(sl, T.place, T.gap);
+  }
+  // modelo cartão ("Post"): fundo claro/escuro, texto chapado à esquerda, perfil no topo; o tamanho diminui se o texto não couber
+  function applyCard(sl, T){
+    const rev = T.look === 'revista', same = sl.card && (sl.look === 'revista') === rev;
+    if (isTrio(sl) && !sl.img){ const p0 = sl.panels?.find(q => q.img); if (p0) setPhoto(sl, p0.img); }
+    sl.card = true; sl.sign = false; if (rev) sl.look = 'revista'; else delete sl.look;
+    if (!same) sl.bg = ((rev ? REV : POST_THEMES)[cardThemeDark ? 'dark' : 'light']).bg;
+    if (rev) inferRevRoles(sl);
+    const txt = postTheme(sl).text;
+    sl.items.forEach((it, i) => {
+      const st = T[roleOf(sl.items, i)];
+      if (rev) styleRevItem(sl, it);
+      else { Object.assign(it, { font:st.font, color:txt, color2:null, gdir:'h', bg:0, shape:'linhas', align:st.align || 'left', size:sizeFor(st.size, it.text), rot:0, x:.5 }); delete it.mw; }
+      if (it.src) applyOpts(it, it.src);
+      delete it._pos;
+    });
+    // cabe tudo? (cabeçalho + textos + imagem) — se não, diminui a letra aos poucos
+    withDims(sl, () => {
+      const room = () => { const R = cardLayout(ctx, sl, true), last = sl.items[sl.items.length - 1];
+        if (rev) return R.img ? R.img.h >= W * .4 : R.end <= H - W * .075;
+        const bottom = R.img ? R.img.y + R.img.h : last ? (last.y * H + layout(ctx, last).boxH / 2) : 0;
+        return bottom <= H - Math.max(W * .06, H * .045); };
+      for (let n = 0; n < 30 && sl.items.length && !room(); n++) sl.items.forEach(it => it.size = Math.max(.024, it.size * .94));
+    });
+  }
+  // fotos empilhadas: 2 ou 3 quadros; o texto vai embaixo de cada foto
+  function applyTrio(sl, T){
+    if (sl.card){ sl.card = false; if (sl.bg === POST_THEMES.light.bg || sl.bg === REV.light.bg) sl.bg = '#000000'; }
+    sl.sign = false;
+    const n = T.np || 3, old = sl.panels || [];
+    sl.panels = emptyPanels(n).map((q, i) => old[i] || q);
+    if (sl.img && !sl.panels.some(q => q.img)){ sl.panels[0] = { img:sl.img, x:0, y:0, s:1 }; sl.img = null; sl.blur = null; }   // a foto do story vai para o 1º quadro
+    sl.look = 'trio'; sl.np = n; sl.fade = !!T.fade;
+    sl.items.forEach((it, i) => {
+      Object.assign(it, { font:T.body.font, color:T.body.color, color2:null, gdir:'h', bg:0, shape:'linhas', align:'center', size:T.body.size, rot:0, x:.5 });
+      delete it.mw; delete it.role; delete it.rkeep;
+      if (it.band == null || it.band >= n) it.band = Math.min(i, n - 1);
+      if (it.src) applyOpts(it, it.src);
+    });
+  }
+  // tira as marcas *trecho* (ou ==trecho==) do texto e devolve onde cada trecho ficou
+  function takeMarks(text){
+    const spans = [], re = /\*([^*\n]+)\*|==([^=\n]+)==/g; let out = '', last = 0, m;
+    while ((m = re.exec(text))){
+      out += text.slice(last, m.index);
+      const t = m[1] ?? m[2]; spans.push({ s: out.length, e: out.length + t.length }); out += t; last = re.lastIndex;
+    }
+    return { text: out + text.slice(last), spans };
+  }
+  function buildSlides({ stories, defaults }, tplKey){
+    const defBg = colorOf(defaults.fundo || '') || '#000000';
+    return stories.map((st, i) => {
+      const sl = newSlide(st.fundo || defBg);
+      sl.note = st.imagem || '';
+      const T = TEMPLATES[tplKey] || {};
+      if (T.card){ sl.cardImg = i === 0 || !!st.imagem; if (!st.fundo && !defaults.fundo) sl.bg = ((T.look === 'revista' ? REV : POST_THEMES)[cardThemeDark ? 'dark' : 'light']).bg; sl.card = true; if (T.look) sl.look = T.look; }
+      if (T.trio) Object.assign(sl, { look:'trio', np:T.np || 3, fade:!!T.fade, panels:emptyPanels(T.np || 3) });
+      if (T.sign){ if (!st.fundo && !defaults.fundo) sl.bg = cardThemeDark ? '#000000' : '#ffffff'; sl.sign = true; }
+      // revista (cards de dentro): um bloco "subtítulo + explicação na linha de baixo" vira dois textos
+      const pieces = [];
+      st.texts.forEach((t, k) => {
+        const lines = t.text.split('\n').map(l => l.trim()).filter(Boolean);
+        if (T.look === 'revista' && !sl.cardImg && k > 0 && lines.length > 1){
+          const sig = /^por\s/i.test(lines[0]);
+          pieces.push({ t, text:lines[0], role: sig ? 'sig' : 'sub' }, { t, text:lines.slice(1).join(' '), role: sig ? 'note' : 'body' });
+        } else pieces.push({ t, text:t.text });
+      });
+      sl.items = pieces.map(({ t, text, role }, k) => {
+        const src = { ...t.o }; delete src.fundo; delete src.imagem; delete src.modelo; delete src.destaque;
+        // *trecho* vira trecho colorido com a cor de destaque (nas fotos empilhadas, vira negrito)
+        const mk = takeMarks(text), dc = colorOf(t.o.destaque || ''), acc = dc || T.accent || '#ffd60a';
+        const spans = mk.spans.map(z => T.boldMarks ? { ...z, b:true, ...(dc ? { c:dc } : {}) } : { ...z, c:acc });
+        return { ...baseItem(), text:mk.text, ...(spans.length ? { spans } : {}), ...(role ? { role, rkeep:1 } : {}),
+                 ...(T.trio ? { band: Math.min(k, (T.np || 3) - 1) } : {}), ...(Object.keys(src).length ? { src } : {}) };
+      });
+      withDims(sl, () => applyTemplate(sl, tplKey));
+      return sl;
+    });
+  }
+
+  // ================= exemplos de roteiro =================
+  const EXAMPLES = [
+    { name:'Frases com destaque colorido', tpl:'destaque', text:
+`[modelo: destaque]
+
+# Card 1
+Um dia ruim não apaga *tudo o que você já construiu.*
+
+# Card 2
+Disciplina é lembrar *o que você quer* quando a vontade some.
+
+# Card 3
+Devagar também é *caminho.*
+
+# Card 4
+[destaque: azul]
+Salve este post para ler *no dia em que precisar.*`},
+    { name:'Carrossel de texto para o feed', tpl:'post', text:
+`[modelo: post]
+
+# Card 1
+[imagem: pintura antiga de uma pessoa sozinha diante do mar, céu nublado]
+E se a sua vida não mudar tão cedo?
+
+# Card 2
+Muita gente vive em modo de espera, contando os dias para a fase difícil acabar.
+
+A gente acredita que primeiro as coisas lá fora precisam mudar, para só depois mudar por dentro.
+
+E se este cenário durar mais do que você imagina? Vai deixar cada dia passar em branco?
+
+Talvez o desafio seja aprender a viver o agora como se ele fosse para valer.
+
+"Mas isso não vai me deixar acomodado?"
+
+# Card 3
+Não. Acomodar-se é desistir de crescer.
+
+Aceitar é parar de brigar com o que existe para, a partir daí, construir alguma coisa.
+
+Quem espera a vida ideal para começar a viver costuma esperar para sempre.
+
+Salve este post para reler no dia em que a espera pesar.`},
+    { name:'Reflexão em blocos', tpl:'editorial', text:
+`[modelo: editorial]
+
+# Story 1
+[imagem: céu ao entardecer, tons quentes]
+Durante séculos, ter tempo livre foi sinal de privilégio. Quem vivia correndo eram justamente os que não tinham escolha.
+
+Hoje invertemos a lógica: estar sempre ocupado virou motivo de orgulho.
+
+# Story 2
+[imagem: pessoa caminhando sozinha na praia]
+Os filósofos antigos já alertavam: sem pausa não há reflexão, e sem reflexão não há sabedoria.
+
+Estar ocupado o tempo todo não é sinônimo de uma vida bem vivida.
+
+# Story 3
+[imagem: xícara de café perto da janela]
+Talvez a pergunta não seja "como fazer mais", e sim "o que realmente merece o meu tempo?".` },
+    { name:'Treino / instruções', tpl:'minimalista', text:
+`[modelo: minimalista]
+[fundo: preto]
+
+# Story 1
+Treino de hoje: 20 minutos, sem equipamento.
+
+# Story 2
+[imagem: demonstração do agachamento]
+1. Agachamento — 15x
+2. Flexão — 10x
+3. Prancha — 30s
+
+# Story 3
+Repete essa sequência 5x.
+
+1 min de intervalo entre cada sequência.
+
+(Sem descansar entre um exercício e outro)
+
+# Story 4
+Fez? Me marca no story que eu reposto 💪` },
+    { name:'Gancho + dica', tpl:'impacto', text:
+`[modelo: impacto]
+
+# Story 1
+[imagem: você olhando para a câmera, surpreso]
+VOCÊ COMETE ESSE ERRO?
+
+Quase todo mundo faz isso sem perceber.
+
+# Story 2
+O ERRO
+
+Postar sem saber o que vai dizer.
+
+# Story 3
+A SOLUÇÃO
+
+Escreva o roteiro antes. Leva 5 minutos.
+
+# Story 4
+GOSTOU?
+
+Manda pra quem precisa ver isso.` },
+    { name:'Bastidores do dia', tpl:'maquina', text:
+`[modelo: máquina]
+
+# Story 1
+[imagem: mesa de trabalho bagunçada]
+Dia 14 do projeto.
+
+# Story 2
+[imagem: tela do computador com rascunhos]
+Hoje: 3 ideias descartadas, 1 que sobreviveu.
+
+# Story 3
+Amanhã eu mostro o resultado. Promessa.` },
+    { name:'Frase do dia', tpl:'neon', text:
+`[modelo: neon]
+[fundo: preto]
+
+# Story 1
+Bom dia ✨
+
+A constância vence o talento quando o talento não é constante.
+
+# Story 2
+Qual é o seu pequeno passo de hoje?` },
+    { name:'Novidade / anúncio', tpl:'manchete', text:
+`[modelo: manchete]
+
+# Story 1
+[imagem: foto do produto em destaque]
+NOVIDADE
+
+A partir de segunda, atendimento também aos sábados, das 9h às 13h.
+
+# Story 2
+[imagem: equipe sorrindo na loja]
+POR QUÊ?
+
+Vocês pediram, a gente ouviu. Obrigado por cada mensagem!
+
+# Story 3
+AGENDE JÁ
+
+Link na bio ou responda este story.` },
+    { name:'Caixinhas estilo Instagram', tpl:'caixinhas', text:
+`[modelo: caixinhas]
+
+# Story 1
+Pergunta rápida:
+
+Você prefere conteúdo em vídeo ou em texto?
+
+# Story 2
+Responde aqui na caixinha 👇` },
+    { name:'Viagem de fim de semana', tpl:'classico', text:
+`[modelo: clássico]
+
+# Story 1
+[imagem: paisagem aberta na serra, céu limpo]
+Fim de semana na serra
+
+Ar puro, café quente e zero notificações.
+
+# Story 2
+[imagem: trilha no meio da mata]
+O melhor da viagem
+
+Uma trilha de 4 km que termina numa cachoeira escondida.
+
+# Story 3
+Quer o roteiro completo?
+
+Responde aqui que eu te mando.` },
+    { name:'Reflexão em caixas brancas (justificado)', tpl:'editorial2', text:
+`[modelo: editorial 2]
+
+# Story 1
+[imagem: mesa com livro aberto e café, luz da manhã]
+Nem toda manhã começa com motivação. Algumas começam só com a decisão de levantar e fazer o que precisa ser feito.
+
+E tudo bem. Constância não depende de vontade.
+
+# Story 2
+[imagem: janela clara com plantas]
+[alinhar: justificado]
+Pequenos hábitos repetidos todos os dias constroem mais do que grandes planos que nunca saem do papel.
+
+# Story 3
+Comece pequeno. Mas comece hoje.` },
+    { name:'Lista de dicas', tpl:'degrade', text:
+`[modelo: degradê]
+
+# Story 1
+[imagem: vista da cidade ao pôr do sol]
+3 DICAS RÁPIDAS
+
+Para organizar a sua semana em 10 minutos.
+
+# Story 2
+1. LISTE TUDO
+
+Escreva todas as tarefas antes de decidir qualquer coisa.
+
+# Story 3
+2. ESCOLHA 3
+
+Só três prioridades por dia. O resto é bônus.
+
+# Story 4
+3. BLOQUEIE HORÁRIOS
+
+Tarefa sem horário vira tarefa esquecida.` },
+    { name:'Síntese de palestra', tpl:'revista', text:
+`[modelo: revista]
+
+# Card 1
+[imagem: duas pessoas conversando em poltronas num palco, fundo claro]
+Como manter a equipe motivada em tempos difíceis.
+
+Por Ana Ribeiro.
+
+# Card 2
+Como manter a equipe motivada em tempos difíceis.
+
+Comunique cedo e com clareza.
+Quando a notícia é ruim, o silêncio pesa mais que a verdade. Explique o que muda e o que continua igual.
+
+Celebre as pequenas vitórias.
+Metas curtas mostram progresso e devolvem à equipe a sensação de controle.
+
+Dê autonomia a quem está na linha de frente.
+Quem fala com o cliente todos os dias costuma enxergar a solução antes de todo mundo.
+
+Corte excessos, não o essencial.
+Economize no que o cliente não percebe e preserve o que faz ele voltar.
+
+Por Ana Ribeiro, diretora de operações.
+Síntese da palestra no Encontro de Líderes.` },
+    { name:'Frases em três fotos', tpl:'trio', text:
+`[modelo: três fotos]
+
+# Post 1
+[imagem: carro de corrida em alta velocidade; equipe comemorando nos bastidores; mural colorido na cidade]
+Todo projeto grande começa *com um passo pequeno* e muita vontade de continuar.
+
+Quem desiste na primeira curva *nunca descobre* o que vinha depois dela.
+
+Constância é escolher *seguir em frente* mesmo nos dias sem aplauso.` },
+    { name:'Fala dividida em duas fotos', tpl:'duo', text:
+`[modelo: duas fotos]
+
+# Post 1
+[imagem: entrevistado falando ao microfone; segundo convidado respondendo com as mãos]
+A maioria das pessoas desiste de investir porque acha que precisa de muito dinheiro,
+
+quando na verdade o que falta é começar com pouco e ter constância.` },
+    { name:'Estilos escritos no roteiro', tpl:'classico', adv:1, text:
+`[fonte: clássico | cor: branco]
+
+# Story 1
+[fundo: preto | imagem: você olhando para a câmera]
+[fonte: forte | cor: amarelo | tamanho: enorme]
+VOCÊ COMETE
+ESSE ERRO?
+
+[caixa: translúcida | tamanho: pequeno]
+Quase todo mundo faz isso sem perceber
+
+# Story 2
+[fundo: azul escuro]
+[fonte: moderno | cor: rosa > laranja | posição: topo | tamanho: grande]
+O ERRO
+
+Postar sem saber o que vai dizer.
+
+# Story 3
+[fundo: branco]
+[fonte: serifa | cor: preto | caixa: sólida | forma: faixa | alinhar: esquerda]
+A solução: escreva o roteiro antes. Leva 5 minutos.
+
+# Story 4
+[fonte: neon | cor: ciano > azul | tamanho: grande]
+Gostou?
+
+[caixa: sólida | cor: branco | tamanho: pequeno | posição: base]
+Manda pra quem precisa ver isso` },
+  ];
+
+  // ================= janelas =================
+  function openModal(id){ closeModals(); $(id).classList.add('open'); }
+  function closeModals(){ if (vjob) vjob.cancel(); stopAudioPreview();$$('.modal').forEach(m => m.classList.remove('open')); }
+  $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) closeModals(); }));
+  const tplOptions = () => Object.entries(TEMPLATES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+  // exemplos agrupados (stories / feed / avançado), na mesma ordem do banco de estilos
+  function exampleOptions(){
+    const order = Object.keys(TEMPLATES), list = EXAMPLES.map((ex, i) => ({ ex, i })).sort((a, b) => (a.ex.adv - b.ex.adv) || order.indexOf(a.ex.tpl) - order.indexOf(b.ex.tpl));
+    const group = (label, items) => items.length ? `<optgroup label="${label}">${items.map(({ ex, i }) => `<option value="${i}">${ex.name} — ${TEMPLATES[ex.tpl].name}</option>`).join('')}</optgroup>` : '';
+    const feed = ({ ex }) => isFeedTpl(ex.tpl);
+    return group('Stories (texto sobre a foto)', list.filter(o => !o.ex.adv && !feed(o)))
+         + group('Feed (cards 4:5)', list.filter(o => !o.ex.adv && feed(o)))
+         + group('Avançado', list.filter(o => o.ex.adv));
+  }
+  let lastTpl = (() => { try { return localStorage.getItem(STORE_TPL) || 'classico'; } catch { return 'classico'; } })();
+  if (!TEMPLATES[lastTpl]) lastTpl = 'classico';
+
+  // --- colar roteiro ---
+  const scriptTa = $('#scriptTa'), scriptTpl = $('#scriptTpl');
+  scriptTpl.innerHTML = tplOptions(); scriptTpl.value = lastTpl;
+  $('#exampleSel').insertAdjacentHTML('beforeend', exampleOptions());
+  $('#exampleSel').onchange = e => { const ex = EXAMPLES[e.target.value]; if (ex){ scriptTa.value = ex.text; scriptTpl.value = ex.tpl; updateScriptInfo(); } e.target.value = ''; };
+  function openScript(text){
+    if (editing) closeEditor();
+    if (text != null) scriptTa.value = text;
+    openModal('#scriptModal'); updateScriptInfo(); scriptTa.focus();
+  }
+  function updateScriptInfo(){
+    const r = parseScript(scriptTa.value), n = r.stories.length, t = r.stories.reduce((a, s) => a + s.texts.length, 0);
+    if (r.tpl) scriptTpl.value = r.tpl;
+    $('#scriptInfo').textContent = scriptTa.value.trim() ? `✓ ${n} ${n === 1 ? 'story' : 'stories'} · ${t} ${t === 1 ? 'texto' : 'textos'}` : '';
+  }
+  scriptTa.addEventListener('input', updateScriptInfo);
+  $('#scriptBtn').onclick = () => openScript();
+  $('#toManual').onclick = e => { e.preventDefault(); openModal('#manualModal'); };
+  $('#scriptGo').onclick = () => {
+    const r = parseScript(scriptTa.value);
+    if (!r.stories.length){ toast('Não encontrei nenhum story no texto'); return; }
+    lastTpl = scriptTpl.value; try { localStorage.setItem(STORE_TPL, lastTpl); } catch {}
+    const replace = $('input[name=smode]:checked').value === 'replace';
+    const empty = slides.length === 1 && !slides[0].items.length && !slides[0].img;
+    const T = TEMPLATES[lastTpl], isCard = !!T.card, isSign = !!T.sign, want = tplFormat(lastTpl);
+    const toFeed = want !== 'story' && format !== want && (format === 'story' || format === 'retrato' || T.trio) && (replace || empty);
+    if (toFeed){ format = want; $('#format').value = format; }   // modelos de feed: 4:5 (Post, Destaque, Revista) ou 3:4 (fotos empilhadas)
+    const made = buildSlides(r, lastTpl);
+    if (replace || empty){ slides = made; cur = 0; }
+    else { cur = slides.length; slides.push(...made); }
+    closeModals(); exitPick(); selected = null; buildStrip(); fit();
+    toast(T.trio ? `${made.length} ${made.length > 1 ? 'posts criados' : 'post criado'} com ${T.np} fotos cada${toFeed ? ' (formato Feed 3:4)' : ''}. Toque em cada quadro para escolher a foto 🖼`
+      : T.look === 'revista' ? `${made.length} cards criados no modelo Revista${toFeed ? ' (formato Feed 4:5)' : ''}. Toque no espaço da capa para pôr a foto; o nome do painel ao lado vai no rodapé 👈`
+      : isCard
+      ? `${made.length} cards criados no modelo Post${toFeed ? ' (formato Feed 4:5)' : ''}. Preencha nome, @ e foto de perfil no painel ao lado 👈`
+      : isSign ? `${made.length} cards criados no modelo Destaque${toFeed ? ' (formato Feed 4:5)' : ''}. Coloque seu @ no painel ao lado 👈`
+      : `${made.length} stories criados no estilo ${TEMPLATES[lastTpl].name}. Agora é só carregar as fotos 🖼`, 4200);
+  };
+
+  // --- estilos ---
+  let chosenTpl = lastTpl;
+  const sampleImg = (() => {
+    const c = document.createElement('canvas'); c.width = 540; c.height = 960; const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 960);
+    gr.addColorStop(0, '#3b4a6b'); gr.addColorStop(.5, '#b86a5c'); gr.addColorStop(.72, '#f2b36b'); gr.addColorStop(1, '#2b2420');
+    x.fillStyle = gr; x.fillRect(0, 0, 540, 960);
+    x.fillStyle = '#1d1a18'; x.beginPath(); x.moveTo(0, 850); x.quadraticCurveTo(270, 740, 540, 870); x.lineTo(540, 960); x.lineTo(0, 960); x.fill();
+    return c;
+  })();
+  function drawTplPreview(cv, key){
+    const T = TEMPLATES[key], feed = isFeedTpl(key);
+    const sf = format, sw = W, sh = H; format = tplFormat(key); [W, H] = FORMATS[format];
+    try {
+      const sl = newSlide('#000000');
+      if (T.sign){   // Destaque: fundo liso, uma frase com o trecho colorido e o @ embaixo
+        const mk = takeMarks('Devagar também é *caminho.*');
+        sl.items = [{ ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, c:T.accent })) }];
+      } else if (T.trio){
+        sl.items = Array.from({ length:T.np || 3 }, () => { const mk = takeMarks('Uma frase curta *em cada foto.*'); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, b:true })) }; });
+      } else if (T.look === 'revista'){
+        sl.img = sampleImg; sl.cardImg = true;
+        sl.items = ['Como crescer mesmo nas crises.', 'Por Ana Ribeiro.'].map(text => ({ ...baseItem(), text }));
+      } else {
+        sl.img = sampleImg; if (T.card) sl.cardImg = true;
+        sl.items = [T.card ? 'E se a sua vida não mudar tão cedo?' : 'Título do story', 'Um texto de apoio para você ver como o estilo fica na tela.'].map(text => ({ ...baseItem(), text }));
+        if (T.card) sl.items.pop();
+      }
+      applyTemplate(sl, key);
+      if (T.trio) sl.panels.forEach(q => q.img = sampleImg);
+      const dpr = window.devicePixelRatio || 1, pw = 90, ph = Math.round(pw * H / W);
+      cv.style.width = pw + 'px'; cv.style.height = ph + 'px';
+      cv.width = Math.round(pw*dpr); cv.height = Math.round(ph*dpr);
+      const c = cv.getContext('2d'); c.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0);
+      drawScene(c, sl, cv.width/W, false);
+    } finally { format = sf; W = sw; H = sh; }
+  }
+  // estilos em dois grupos: os de story (texto por cima da foto) e os de feed (cards no formato 4:5)
+  const TPL_GROUPS = [
+    ['Stories', 'texto por cima da foto · 9:16', k => !isFeedTpl(k)],
+    ['Feed', 'posts · 4:5 e 3:4', isFeedTpl],
+  ];
+  const tplHint = () => { const t = TEMPLATES[chosenTpl]; $('#tplHint').innerHTML = t ? `<b>${t.name}:</b> ${t.hint}` : ''; };
+  function buildTplGrid(){
+    const box = $('#tplGrid'); box.innerHTML = '';
+    for (const [title, sub, test] of TPL_GROUPS){
+      box.insertAdjacentHTML('beforeend', `<div class="tplsec">${title} <span>· ${sub}</span></div>`);
+      const grid = document.createElement('div'); grid.className = 'tplgrid'; box.appendChild(grid);
+      for (const [k, t] of Object.entries(TEMPLATES)){
+        if (!test(k)) continue;
+        const b = document.createElement('button'); b.className = 'tpl' + (k === chosenTpl ? ' on' : ''); b.title = t.hint;
+        const cv = document.createElement('canvas'); b.appendChild(cv); b.append(t.name);
+        b.onclick = () => { chosenTpl = k; $$('.tpl').forEach(x => x.classList.toggle('on', x === b)); tplHint(); };
+        grid.appendChild(b);
+        try { drawTplPreview(cv, k); } catch (err) { console.error('prévia do estilo', k, err); }   // uma prévia com problema não some com as outras
+      }
+    }
+    tplHint();
+  }
+  function openStyles(){
+    if (editing) closeEditor();
+    openModal('#styleModal'); buildTplGrid();
+    const pb = $('#tplPicked'); pb.hidden = !(pickMode && picked.size);
+    pb.textContent = `Nos selecionados (${picked.size})`;
+  }
+  function applyTo(list){
+    if (TEMPLATES[chosenTpl].trio && format !== 'retrato'){ format = 'retrato'; $('#format').value = format; }   // fotos empilhadas: 3:4
+    list.forEach(sl => withDims(sl, () => applyTemplate(sl, chosenTpl)));
+    lastTpl = chosenTpl; try { localStorage.setItem(STORE_TPL, lastTpl); } catch {}
+    scriptTpl.value = lastTpl;
+    closeModals(); selected = null; buildStrip(); fit();
+    toast(`Estilo ${TEMPLATES[chosenTpl].name} aplicado em ${list.length} ${list.length > 1 ? 'stories' : 'story'} · Ctrl+Z desfaz`, 3200);
+  }
+  $('#styleBtn').onclick = openStyles;
+  $('#tplAll').onclick = () => applyTo(slides);
+  $('#tplThis').onclick = () => applyTo([S()]);
+  $('#tplPicked').onclick = () => { const l = slides.filter(s => picked.has(s)); exitPick(); applyTo(l); };
+
+  // --- manual + prompt ---
+  $('#pTpl').innerHTML = tplOptions(); $('#pTpl').value = lastTpl;
+  $('#manualEx').insertAdjacentHTML('beforeend', exampleOptions()); $('#manualEx').value = '0';
+  const showEx = () => { $('#exampleTxt').textContent = EXAMPLES[$('#manualEx').value].text; };
+  $('#manualEx').onchange = showEx; showEx();
+  $('#useExample').onclick = () => { const ex = EXAMPLES[$('#manualEx').value]; openScript(ex.text); scriptTpl.value = ex.tpl; };
+
+  function buildPrompt(){
+    const tema = $('#pTema').value.trim() || '[ESCREVA AQUI O TEMA]';
+    const qtd = $('#pQtd').value || 7, tom = $('#pTom').value.trim(), key = $('#pTpl').value, T = TEMPLATES[key];
+    const lim = T.long ? 'até ~250 caracteres por bloco (parágrafos de 2 a 4 frases)' : 'no máximo ~120 caracteres por bloco';
+    if (T.sign) return `Crie uma sequência de frases para o feed do Instagram sobre: ${tema}
+Quantidade: ${qtd} cards (um carrossel em que cada card tem UMA frase forte).${tom ? `
+Tom: ${tom}.` : ''}
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Card 1
+Uma frase forte e curta com *o trecho mais importante* entre asteriscos.
+
+# Card 2
+Outra frase que continua a ideia, com *o destaque* entre asteriscos.
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada card começa com uma linha "# Card N" e tem UMA frase só (até ~110 caracteres).
+3. Em cada frase, coloque entre *asteriscos* o trecho de 2 a 5 palavras que deve aparecer colorido (de preferência o final da frase). Só um trecho por frase.
+4. Frases diretas, que funcionem sozinhas e façam a pessoa querer salvar ou compartilhar.
+5. O último card tem uma chamada para ação curta (ex.: salve, compartilhe com alguém).
+6. Não use outros símbolos de markdown, hashtags nem emojis, e não escreva nada fora do roteiro.`;
+    if (T.look === 'revista') return `Crie um carrossel para o feed do Instagram no estilo "síntese de revista", sobre: ${tema}
+Quantidade: ${qtd} cards (o primeiro é a capa).${tom ? `\nTom: ${tom}.` : ''}
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Card 1
+[imagem: descrição curta da foto da capa]
+Título forte da capa, em uma frase.
+
+Por Nome do Autor.
+
+# Card 2
+Título curto deste card.
+
+Primeiro tópico em uma frase curta.
+Explicação do primeiro tópico em 1 ou 2 frases.
+
+Segundo tópico em uma frase curta.
+Explicação do segundo tópico em 1 ou 2 frases.
+
+Por Nome do Autor, cargo ou contexto.
+Uma linha final curta dizendo de onde veio o conteúdo.
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada card começa com uma linha "# Card N".
+3. Só o Card 1 (capa) leva a linha "[imagem: ...]". Ele tem o título (até ~70 caracteres) e, depois de UMA linha em branco, "Por Nome." em uma linha.
+4. Nos outros cards, a primeira linha é o título do card. Depois vêm de 3 a 7 tópicos: o subtítulo do tópico numa linha e a explicação NA LINHA DE BAIXO, sem linha em branco entre os dois. Deixe UMA linha em branco entre um tópico e outro.
+5. Subtítulos curtos, de preferência começando com um verbo (até ~45 caracteres). Explicações com até ~150 caracteres, com um exemplo concreto.
+6. O último card termina com a assinatura: uma linha começando com "Por " e, logo abaixo, uma nota curta.
+7. Não use markdown (sem **negrito**, sem listas com "-"), sem hashtags, sem emojis, e não escreva nada fora do roteiro.`;
+    if (T.trio){
+      const n = T.np || 3;
+      return `Crie ${qtd} posts para o feed do Instagram sobre: ${tema}
+Cada post tem ${n} fotos empilhadas e ${T.fade ? 'uma frase curta embaixo de cada foto' : `uma fala dividida em ${n} partes, uma embaixo de cada foto (como a legenda de um vídeo)`}.${tom ? `\nTom: ${tom}.` : ''}
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Post 1
+[imagem: ${Array.from({ length:n }, (_, i) => `foto ${i + 1}`).join('; ')}]
+${Array.from({ length:n }, (_, i) => T.fade ? `Frase ${i + 1} com *o trecho mais forte* entre asteriscos.` : i < n - 1 ? `Parte ${i + 1} da fala, terminando em vírgula,` : `parte final da fala, fechando a ideia.`).join('\n\n')}
+
+# Post 2
+...
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada post começa com uma linha "# Post N".
+3. Logo abaixo, "[imagem: ...]" com a sugestão das ${n} fotos, de cima para baixo, separadas por ponto e vírgula.
+4. Depois vêm ${n} textos separados por UMA linha em branco: o primeiro vai na foto de cima e o último na de baixo.
+5. ${T.fade ? 'Cada frase tem até ~110 caracteres e UM trecho de 2 a 5 palavras entre *asteriscos* (fica em negrito).' : 'As partes juntas formam uma frase só, como alguém falando. Cada parte tem até ~90 caracteres.'}
+6. Não use markdown (sem **negrito**), sem hashtags, sem emojis, e não escreva nada fora do roteiro.`;
+    }
+    if (T.card) return `Crie um carrossel para o feed do Instagram no estilo "post de texto" (como um tweet), sobre: ${tema}
+Quantidade: ${qtd} cards.${tom ? `\nTom: ${tom}.` : ''}
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Card 1
+[imagem: descrição curta de uma imagem chamativa para acompanhar a abertura]
+Uma pergunta ou frase forte, curta, que faça a pessoa querer arrastar para o lado.
+
+# Card 2
+Primeiro parágrafo.
+
+Segundo parágrafo.
+
+Terceiro parágrafo.
+
+# Card 3
+...
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada card começa com uma linha "# Card N".
+3. Só o Card 1 leva a linha "[imagem: ...]" (a imagem aparece embaixo do texto). Os outros cards são só texto.
+4. O Card 1 tem UMA frase curta (até ~90 caracteres), de preferência uma pergunta provocativa.
+5. Nos outros cards, escreva parágrafos curtos (1 a 3 frases cada), separados por UMA linha em branco. No máximo 6 parágrafos e ~550 caracteres por card.
+6. Escreva como uma conversa direta com o leitor, em primeira pessoa quando fizer sentido. Pode usar uma objeção do leitor entre aspas para puxar o próximo card.
+7. O último card fecha a ideia e tem uma chamada para ação (salvar, comentar ou compartilhar).
+8. Não use markdown (sem **negrito**, sem listas com "-"), sem hashtags, sem emojis em excesso, e não escreva nada fora do roteiro.`;
+    return `Crie um roteiro de Stories do Instagram sobre: ${tema}
+Quantidade: ${qtd} stories.${tom ? `\nTom: ${tom}.` : ''}
+Estilo visual: ${T.name} — ${T.hint}.
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Story 1
+[imagem: descrição curta da foto ideal para este story]
+Primeiro texto (título ou frase de abertura)
+
+Segundo texto (apoio)
+
+# Story 2
+...
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada story começa com uma linha "# Story N".
+3. Logo abaixo do "# Story N", coloque "[imagem: ...]" com a sugestão da foto daquele story (e, se quiser, "| fundo: cor" para a cor de fundo quando não houver foto).
+4. Dentro de um story, cada bloco de texto é separado por UMA linha em branco. Um bloco pode ter mais de uma linha. Use no máximo 3 blocos por story.
+5. O primeiro bloco curto de cada story vira título automaticamente; os demais viram texto de apoio.
+6. Opcional: para destacar um bloco, coloque logo acima dele uma linha entre colchetes com opções separadas por "|", por exemplo [cor: amarelo | tamanho: grande]. Opções permitidas:
+   - fonte: clássico, leve, serifa, moderno, neon, máquina, forte
+   - cor: branco, preto, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa, marrom, cinza, dourado, ou #RRGGBB. Degradê: duas cores com ">" (ex.: rosa > laranja)
+   - caixa: sem, sólida, translúcida
+   - forma: linhas, bloco, faixa
+   - alinhar: centro, esquerda, direita, justificado
+   - posição: topo, meio, base
+   - tamanho: pequeno, médio, grande, enorme
+   Use essas opções com moderação: o estilo visual já cuida da aparência.
+   Para deixar algumas palavras de outra cor, coloque-as entre *asteriscos* (ex.: Nunca desista *do que importa*).
+7. Textos fáceis de ler no celular: ${lim}. O primeiro story deve prender a atenção e o último deve ter uma chamada para ação.
+8. Não use markdown (sem **negrito**, sem listas com "-") e não escreva nada fora do roteiro.`;
+  }
+  const refreshPrompt = () => { $('#promptTa').value = buildPrompt(); };
+  ['#pTema','#pQtd','#pTom','#pTpl'].forEach(s => $(s).addEventListener('input', refreshPrompt));
+  refreshPrompt();
+  $('#manualBtn').onclick = () => { if (editing) closeEditor(); openModal('#manualModal'); };
+  $('#copyPrompt').onclick = async () => {
+    const t = $('#promptTa').value;
+    try { await navigator.clipboard.writeText(t); }
+    catch { $('#promptTa').select(); document.execCommand('copy'); }
+    toast('Prompt copiado! Cole no ChatGPT e depois traga a resposta em 📝 Colar roteiro', 3500);
+  };
+
+  // ================= vídeo com transições =================
+  // Cada story é desenhado uma vez numa imagem; depois um "relógio" mistura as imagens e o navegador grava o canvas (MediaRecorder).
+  const VID_MIMES = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4',
+                     'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const VID_MIMES_AUDIO = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2',
+                           'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const vidMime = (withAudio = !!audio.buf) => window.MediaRecorder
+    ? (withAudio ? VID_MIMES_AUDIO : VID_MIMES).find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) : null;
+
+  // ---- áudio de fundo ----
+  const audio = { buf: null, name: '', url: null, el: null };
+  const fmtTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+  const aStartVal = () => audio.buf ? clamp(+$('#aStart').value || 0, 0, Math.max(0, audio.buf.duration - 0.5)) : 0;
+  function stopAudioPreview(){ if (audio.el){ audio.el.pause(); } $('#aPlay').textContent = '▶ Ouvir'; }
+  function updateAudioUI(){
+    const has = !!audio.buf;
+    $('#aName').textContent = has ? `${audio.name} · ${fmtTime(audio.buf.duration)}` : 'nenhum';
+    $('#aName').title = has ? audio.name : '';
+    $('#aPlay').hidden = $('#aDel').hidden = $('#aOpts').hidden = !has;
+    $('#aPick').textContent = has ? '🎵 Trocar música…' : '🎵 Escolher música…';
+    if (has) $('#aStart').max = Math.max(0, Math.floor(audio.buf.duration - 1));
+    updateVideoInfo();
+  }
+  $('#aPick').onclick = () => $('#aFile').click();
+  $('#aFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    $('#aName').textContent = 'carregando…';
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+      ctx.close();
+      stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
+      audio.buf = buf; audio.name = f.name; audio.url = URL.createObjectURL(f); audio.el = new Audio(audio.url);
+      audio.el.onended = stopAudioPreview;
+      $('#aStart').value = 0;
+    } catch {
+      toast('Não consegui ler esse arquivo de áudio. Tente MP3, M4A ou WAV.');
+    }
+    updateAudioUI();
+  };
+  $('#aDel').onclick = () => {
+    stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
+    Object.assign(audio, { buf: null, name: '', url: null, el: null }); $('#aFit').checked = false;
+    updateAudioUI();
+  };
+  $('#aPlay').onclick = () => {
+    if (!audio.el) return;
+    if (!audio.el.paused) return stopAudioPreview();
+    audio.el.currentTime = aStartVal(); audio.el.volume = +$('#aVol').value / 100;
+    audio.el.play().catch(() => {}); $('#aPlay').textContent = '⏸ Parar';
+  };
+  $('#aVol').oninput = e => { $('#aVolV').textContent = e.target.value + '%'; if (audio.el) audio.el.volume = e.target.value / 100; };
+  ['#aStart', '#aFit', '#aFade'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
+  let vjob = null, vidUrl = null, vidFile = null;
+  const vidCanvas = $('#vidCanvas');
+  function videoDims(q){
+    const [w, h] = format === 'original' ? [1080, 1920] : FORMATS[format], k = q / w;
+    return [Math.round(w*k/2)*2, Math.round(h*k/2)*2];
+  }
+  function slideFrame(sl, VW, VH){
+    const c = document.createElement('canvas'); c.width = VW; c.height = VH;
+    const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
+    withDims(sl, () => { const k = Math.min(VW/W, VH/H); x.setTransform(k, 0, 0, k, (VW - W*k)/2, (VH - H*k)/2); drawScene(x, sl, k, false); });
+    return c;
+  }
+  const vList = () => $('#vScope').checked && picked.size ? slides.filter(s => picked.has(s)) : slides;
+  const vParams = () => {
+    const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
+    let T = clamp(+$('#vHold').value || 5, 0.5, 60);
+    const fit = !!(audio.buf && $('#aFit').checked), n = vList().length;
+    if (fit && n) T = Math.max(1, (audio.buf.duration - aStartVal() - (n - 1)*F) / n);
+    return { type, T, F, q: +$('#vQ').value, fit };
+  };
+  function updateVideoInfo(){
+    const hold = $('#vHold'), willFit = !!(audio.buf && $('#aFit').checked);
+    if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
+    if (!willFit && hold.disabled && hold.dataset.prev) hold.value = hold.dataset.prev;  // e devolve ao desligar
+    const n = vList().length, { type, T, F, q, fit } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
+    const total = n*T + Math.max(0, n-1)*F;
+    $('#vFadeL').hidden = type === 'cut';
+    $('#vScopeL').hidden = !(pickMode && picked.size);
+    if (fit) hold.value = Math.round(T*10)/10;
+    hold.disabled = fit;
+    let aInfo = '';
+    if (audio.buf){
+      const left = audio.buf.duration - aStartVal();
+      aInfo = ` · 🎵 com música${left + 0.05 < total ? ' (a música é curta: ela vai repetir)' : ''}`;
+    }
+    $('#vInfo').innerHTML = !mime ? '⚠️ Este navegador não consegue gravar vídeo. Use o Chrome, Edge ou Safari atualizados.'
+      : `${n} ${n > 1 ? 'stories' : 'story'} · duração ≈ <b>${Math.round(total)} s</b>${fit ? ` (${(Math.round(T*10)/10).toString().replace('.', ',')} s por story)` : ''} · ${VW}×${VH} · ${mime.includes('mp4') ? '<b>MP4</b>' : '<b>WebM</b> (⚠️ o Instagram pode não aceitar WebM — use o Chrome/Edge atualizado para gerar MP4)'}${aInfo}`;
+    $('#vGo').disabled = !mime || !n;
+  }
+  function openVideo(){
+    if (editing) closeEditor();
+    openModal('#videoModal');
+    $('#vScope').checked = pickMode && picked.size > 0;
+    $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
+    $('#vBar').style.width = '0'; $('#vStatus').textContent = '';
+    updateVideoInfo();
+    // prévia: primeiro story
+    const [VW, VH] = videoDims(540), list = vList();
+    vidCanvas.width = VW; vidCanvas.height = VH;
+    if (list[0]) vidCanvas.getContext('2d').drawImage(slideFrame(list[0], VW, VH), 0, 0);
+  }
+  ['#vHold','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
+  $('#videoBtn').onclick = openVideo;
+  $('#vCancel').onclick = () => vjob && vjob.cancel();
+
+  async function makeVideo(){
+    const mime = vidMime(), list = vList(); if (!mime || !list.length) return;
+    const { type, T, F, q } = vParams(), n = list.length, total = n*T + (n-1)*F;
+    $('#vGo').hidden = true; $('#vCancel').hidden = false; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
+    $('#vStatus').textContent = 'Preparando os stories…';
+    await document.fonts.ready;
+    const [VW, VH] = videoDims(q);
+    const frames = list.map(sl => slideFrame(sl, VW, VH));
+    vidCanvas.width = VW; vidCanvas.height = VH;
+    const x = vidCanvas.getContext('2d');
+    const paintAt = t => {
+      const seg = T + F, i = Math.min(Math.floor(t / seg), n - 1), pos = t - i*seg;
+      x.globalAlpha = 1;
+      if (i === n - 1 || pos < T || !F){ x.drawImage(frames[i], 0, 0); return i; }
+      const a = (pos - T) / F, e = a*a*(3 - 2*a);          // suavizado
+      if (type === 'black'){
+        x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
+        x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? frames[i] : frames[i+1], 0, 0);
+      } else { x.drawImage(frames[i], 0, 0); x.globalAlpha = e; x.drawImage(frames[i+1], 0, 0); }
+      x.globalAlpha = 1; return i;
+    };
+    paintAt(0);
+    stopAudioPreview();
+    const stream = vidCanvas.captureStream(30);
+    // áudio de fundo: toca a música num AudioContext e mistura a faixa no vídeo
+    let actx = null, src = null;
+    if (audio.buf){
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      await actx.resume().catch(() => {});
+      const dest = actx.createMediaStreamDestination(), g = actx.createGain(), off = aStartVal();
+      const vol = +$('#aVol').value / 100, t0 = actx.currentTime + 0.05;
+      src = actx.createBufferSource(); src.buffer = audio.buf;
+      if (audio.buf.duration - off < total){ src.loop = true; src.loopStart = off; src.loopEnd = audio.buf.duration; }
+      if ($('#aFade').checked){
+        const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
+        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
+        g.gain.setValueAtTime(vol, t0 + total - fo); g.gain.linearRampToValueAtTime(0, t0 + total);
+      } else g.gain.value = vol;
+      src.connect(g).connect(dest);
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      src.start(t0, off);
+    }
+    const clockNow = () => actx ? actx.currentTime : performance.now() / 1000;
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
+    const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r => rec.onstop = r);
+    let elapsed = 0, last = clockNow(), paused = false, cancelled = false;
+    vjob = { cancel(){ cancelled = true; } };
+    const onVis = async () => {
+      if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; if (actx) await actx.suspend(); }
+      else if (!document.hidden && paused){ if (actx) await actx.resume(); last = clockNow(); rec.resume(); paused = false; }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    rec.start(1000);
+    last = clockNow();
+    await new Promise(done => {
+      const tick = () => {
+        if (cancelled) return done();
+        const now = clockNow();
+        if (!paused) elapsed += now - last;
+        last = now;
+        const t = Math.min(elapsed, total), i = paintAt(t);
+        $('#vBar').style.width = (100 * t / total) + '%';
+        $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
+          : `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
+        if (elapsed >= total + 0.25) return done();
+        setTimeout(tick, 1000/30);
+      };
+      tick();
+    });
+    document.removeEventListener('visibilitychange', onVis);
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped; stream.getTracks().forEach(t => t.stop()); vjob = null;
+    if (actx){ try { src.stop(); } catch {} actx.close(); }
+    $('#vGo').hidden = false; $('#vCancel').hidden = true;
+    if (cancelled){ $('#vStatus').textContent = 'Gravação cancelada.'; $('#vBar').style.width = '0'; return; }
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime.split(';')[0] });
+    if (vidUrl) URL.revokeObjectURL(vidUrl);
+    vidUrl = URL.createObjectURL(blob);
+    vidFile = new File([blob], `stories.${ext}`, { type: blob.type });
+    const out = $('#vidOut'); out.src = vidUrl; out.hidden = false; vidCanvas.hidden = true;
+    $('#vDone').hidden = false; $('#vShare').hidden = !(coarse && navigator.canShare?.({ files:[vidFile] }));
+    $('#vStatus').textContent = `✅ Pronto! Vídeo de ${Math.round(total)} s · ${ext.toUpperCase()} · ${VW}×${VH} · ${(blob.size/1048576).toFixed(1)} MB`;
+    download(blob, vidFile.name);
+  }
+  $('#vGo').onclick = makeVideo;
+  $('#vDown').onclick = () => vidFile && download(vidFile, vidFile.name);
+  $('#vShare').onclick = async () => { try { await navigator.share({ files:[vidFile] }); } catch {} };
+
+  // ================= salvar =================
+  // qualidade ao salvar: PNG (sem perda: letras e cores nítidas) ou JPG (arquivo leve); tamanho 1× a 4×
+  const STORE_OUT = 'texto-na-foto-saida';
+  // padrão: 4× (o aparelho reduz sozinho se não aguentar). Escolhas salvas antes da v2 tinham 1× só por ser o padrão antigo.
+  const outOpts = (() => {
+    let o = {}; try { o = JSON.parse(localStorage.getItem(STORE_OUT) || '{}'); } catch {}
+    if (o.v !== 2) o.scale = 4;
+    return { type:'png', scale:4, ...o, v:2 };
+  })();
+  let lastOutDims = '';
+  const outExt = () => outOpts.type === 'jpg' ? 'jpg' : 'png';
+  const outName = i => `${format === 'story' ? 'story' : 'post'}-${pad(i + 1)}.${outExt()}`;
+  // limite de pixels por imagem (celulares, principalmente iPhone, não conseguem desenhar imagens gigantes)
+  const MAX_PX = coarse || /iP(hone|ad|od)/.test(navigator.userAgent) ? 16e6 : 40e6;
+  let scaleCapped = false;
+  function outScale(){
+    let k = outOpts.scale || 1;
+    while (k > 1 && W * k * H * k > MAX_PX) k--;
+    if (k < (outOpts.scale || 1)) scaleCapped = true;
+    return k;
+  }
+  function slideBlob(sl){
+    return withDims(sl, () => {
+      const k = outScale();
+      const c = document.createElement('canvas'); c.width = W * k; c.height = H * k; lastOutDims = `${c.width}×${c.height}`;
+      const cc = c.getContext('2d'); cc.imageSmoothingEnabled = true; cc.imageSmoothingQuality = 'high';
+      cc.setTransform(k, 0, 0, k, 0, 0);
+      drawScene(cc, sl, k, false);
+      return new Promise(r => outOpts.type === 'jpg' ? c.toBlob(r, 'image/jpeg', 0.97) : c.toBlob(r, 'image/png'));
+    });
+  }
+  function syncOutUI(){
+    $$('[data-out-type]').forEach(b => b.classList.toggle('on', b.dataset.outType === outOpts.type));
+    $$('[data-out-scale]').forEach(b => b.classList.toggle('on', +b.dataset.outScale === outOpts.scale));
+    const [w, h] = format === 'original' ? [1080, 1920] : FORMATS[format];
+    let k = outOpts.scale || 1; while (k > 1 && w * k * h * k > MAX_PX) k--;
+    $('#outInfo').innerHTML = `Vai salvar em <b>${w*k}×${h*k}</b>${k < outOpts.scale ? ' (o máximo que este aparelho aguenta)' : ''}.`;
+  }
+  $$('[data-out-type]').forEach(b => b.onclick = () => { outOpts.type = b.dataset.outType; saveOut(); });
+  $$('[data-out-scale]').forEach(b => b.onclick = () => { outOpts.scale = +b.dataset.outScale; saveOut(); });
+  function saveOut(){ syncOutUI(); try { localStorage.setItem(STORE_OUT, JSON.stringify(outOpts)); } catch {} }
+  syncOutUI();
+  function crc32(buf){
+    let t = crc32.t;
+    if (!t){ t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } }
+    let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = t[(c ^ buf[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  async function makeZip(files){
+    const parts = [], central = []; let offset = 0;
+    for (const f of files){
+      const data = new Uint8Array(await f.arrayBuffer()), name = new TextEncoder().encode(f.name), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+      parts.push(lh, name, data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(ch, name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = central.reduce((a, p) => a + p.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, size, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end], { type:'application/zip' });
+  }
+  function download(blob, name){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  async function deliver(files){
+    if (coarse && navigator.canShare?.({ files })){
+      try { await navigator.share({ files }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    }
+    if (files.length === 1){ download(files[0], files[0].name); toast(`Imagem salva: ${files[0].name} · ${lastOutDims} px`); }
+    else { const z = format === 'story' ? 'stories' : 'posts'; download(await makeZip(files), `${z}.zip`); toast(`${files.length} imagens salvas em ${z}.zip · ${lastOutDims} px cada`); }
+  }
+  $('#saveBtn').onclick = async () => {
+    if (editing) closeEditor(); await document.fonts.ready;
+    const b = await slideBlob(S());
+    deliver([new File([b], outName(cur), { type:b.type })]);
+  };
+  $('#saveAllBtn').onclick = async () => {
+    if (editing) closeEditor(); await document.fonts.ready;
+    toast('Gerando as imagens…');
+    const files = [];
+    for (let i = 0; i < slides.length; i++){ const b = await slideBlob(slides[i]); files.push(new File([b], outName(i), { type:b.type })); }
+    deliver(files);
+  };
+  $('#newBtn').onclick = () => {
+    if (!confirm('Começar um projeto novo? Os stories atuais serão apagados (dá para desfazer com Ctrl+Z).')) return;
+    if (editing) closeEditor();
+    slides = [newSlide()]; cur = 0; selected = null; exitPick(); buildStrip(); fit();
+  };
+
+  // ================= guardar textos no navegador =================
+  let saveT;
+  function scheduleSave(){
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      try { localStorage.setItem(STORE, JSON.stringify({ format, cur, lastStyle,
+        slides: slides.map(s => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items })) })); } catch {}
+    }, 500);
+  }
+  function restore(){
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (!d?.slides?.length) return false;
+      format = (FORMATS[d.format] || d.format === 'original') ? d.format : 'story';
+      slides = d.slides.map(s => Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) }));
+      cur = clamp(d.cur || 0, 0, slides.length - 1);
+      if (d.lastStyle) lastStyle = { ...lastStyle, ...d.lastStyle };
+      return slides.some(s => s.items.length);
+    } catch { return false; }
+  }
+
+  // ================= início =================
+  const restored = restore();
+  $('#format').value = format;
+  $('#tapHint').textContent = coarse ? 'Toque para escrever' : 'Clique para escrever';
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => setTimeout(fit, 250));
+  // app instalável (PWA): funciona offline depois da primeira visita; só em https ou localhost
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  buildStrip(); fit(); commit(); updateUndoUI();
+  if (restored) toast('Seus textos foram recuperados. As fotos precisam ser carregadas de novo.', 3500);
+  Promise.all([...Object.values(FONTS).flatMap(f => [0, boldW(f)].map(w => document.fonts.load(fontStr(f, 40, w)).catch(() => {}))),
+               document.fonts.load(`700 40px ${POST_FONT}`).catch(() => {})])
+    .then(() => { buildStrip(); render(); if (editing) layoutTA(); });
+})();
+</script>
+</body>
+</html>
