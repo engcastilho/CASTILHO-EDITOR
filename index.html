@@ -698,7 +698,7 @@
     <li><b>Ctrl+Z</b> desfaz, <b>Ctrl+Y</b> (ou Ctrl+Shift+Z) refaz — também pelos botões ↶ ↷.</li>
     <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
     <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
-    <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto.</li>
+    <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. Sem texto selecionado, <b>Delete</b> exclui o story selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto.</li>
     <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
   </ul>
 </div></div>
@@ -1871,7 +1871,14 @@
     if (e.key === 'Escape' && pickMode){ exitPick(); return; }
     if (e.key === 'ArrowRight'){ go(cur + 1); return; }
     if (e.key === 'ArrowLeft'){ go(cur - 1); return; }
-    if (!selected) return;
+    if (!selected){
+      // sem texto selecionado: Delete apaga o(s) story(s) selecionado(s) na faixa de miniaturas
+      if (e.key === 'Delete' || e.key === 'Backspace'){
+        e.preventDefault();
+        if (pickMode){ if (picked.size) $('#pickDel').click(); } else $('#delSlideBtn').click();
+      }
+      return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); removeItem(selected); }
     else if (e.key === 'Enter'){ e.preventDefault(); openEditor(selected); }
   });
