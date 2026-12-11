@@ -84,6 +84,21 @@
            padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:.2s; pointer-events:none; z-index:60;
            border:1px solid var(--line); max-width:90vw; text-align:center; }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  #toast.act { pointer-events:auto; }
+  #toast .tact { margin-left:10px; background:#ee2a7b; border:0; color:#fff; border-radius:8px; padding:4px 12px; font-weight:700; font-size:13px; cursor:pointer; }
+  #selbar { position:fixed; display:none; gap:2px; z-index:30; background:rgba(30,30,40,.96); border:1px solid var(--line); border-radius:10px; padding:3px; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  #selbar.show { display:flex; }
+  #selbar button { background:none; border:0; color:var(--txt); font-size:13px; padding:6px 9px; border-radius:7px; cursor:pointer; white-space:nowrap; }
+  #selbar button:hover { background:#2f2f3d; }
+  #selbar button.danger:hover { background:#5a1d28; }
+  #selbar .cnt { align-self:center; font-size:12px; color:var(--muted); padding:0 6px; }
+  .thumb.dragging { opacity:.35; }
+  .thumb.dragover { outline:2px dashed #ee2a7b; outline-offset:1px; }
+  #exGrid figure { position:relative; cursor:pointer; }
+  #exGrid figure.off img { opacity:.28; }
+  #exGrid figure .ck { position:absolute; right:5px; top:5px; width:20px; height:20px; border-radius:50%; background:#ee2a7b; color:#fff; font-size:13px; line-height:20px; font-weight:700; }
+  #exGrid figure.off .ck { background:rgba(0,0,0,.6); color:transparent; border:2px solid #fff; line-height:16px; }
+  #exName { background:#0e0e14; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:7px 9px; font-size:14px; width:150px; }
 
   /* ---------- painel lateral ---------- */
   #body { flex:1; min-height:0; display:flex; }
@@ -543,6 +558,7 @@
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
 </div>
 <div id="toast"></div>
+<div id="selbar"><button id="sbEdit" title="Editar (Enter)">✏️ Editar</button><button id="sbDup" title="Duplicar">⧉ Duplicar</button><button id="sbDel" class="danger" title="Apagar (Delete)">🗑 Apagar</button></div>
 
 <!-- Modo de edição de texto -->
 <div id="editor">
@@ -617,7 +633,7 @@
   <div class="card-h"><b>👁 Pré-visualização</b><button class="x" data-close>✕</button></div>
   <div class="muted" id="exInfo"></div>
   <div id="exGrid"></div>
-  <div class="row-l"><span class="sp"></span>
+  <div class="row-l"><label class="muted" id="exNameLbl">Nome do ZIP <input id="exName" type="text" maxlength="40" autocomplete="off"></label><span class="sp"></span>
     <button class="btn" data-close>Voltar e ajustar</button>
     <button class="btn primary" id="exGo">⬇ Baixar</button>
   </div>
@@ -833,7 +849,14 @@
   const pad = n => String(n).padStart(2, '0');
   const iw = im => im.naturalWidth || im.width, ih = im => im.naturalHeight || im.height;
   let toastT;
-  function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+  function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.remove('act'); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+  // aviso com botão (ex.: "Desfazer") — o botão fica clicável por alguns segundos
+  function toastAct(msg, label, fn, ms = 7000){
+    const t = $('#toast'); t.textContent = msg + ' '; t.classList.add('show', 'act');
+    const b = document.createElement('button'); b.className = 'tact'; b.textContent = label;
+    b.onclick = () => { t.classList.remove('show', 'act'); clearTimeout(toastT); fn(); };
+    t.appendChild(b); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms);
+  }
   function rr(c,x,y,w,h,r){ r = Math.min(r,w/2,h/2); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 
   // ----- cores por trecho: it.spans = [{ s, e, c }] (posições no texto, fim exclusivo) -----
@@ -1300,7 +1323,7 @@
       if (guide.y){ c.moveTo(0, H/2); c.lineTo(W, H/2); }
       c.stroke(); c.restore();
     }
-    if (display && selected && selected !== editing) drawSelection(c, selected, s);
+    if (display && selected && selected !== editing) selList().forEach(it => drawSelection(c, it, s));
   }
 
   // ================= tela principal =================
@@ -1314,8 +1337,35 @@
     ctx.clearRect(0, 0, W, H);
     drawScene(ctx, S(), sx, true);
     if (editing) drawPreview();
-    updateUI(); scheduleThumb(cur); scheduleSave(); scheduleCommit();
+    updateUI(); updateSelbar(); scheduleThumb(cur); scheduleSave(); scheduleCommit();
   }
+  const selbar = $('#selbar');
+  function updateSelbar(){
+    const list = selList();
+    if (!list.length || editing || ptrs.size){ selbar.classList.remove('show'); return; }
+    const r = canvas.getBoundingClientRect(), kx = r.width / W, ky = r.height / H;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const it of list){
+      const L = layout(ctx, it), w = L.colW/2 + L.padX, h = L.boxH/2 + L.padY, cs = Math.cos(it.rot), sn = Math.sin(it.rot);
+      for (const [a, b] of [[-w,-h],[w,-h],[w,h],[-w,h]]){
+        const x = it.x*W + a*cs - b*sn, y = it.y*H + a*sn + b*cs;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+    selbar.classList.add('show');
+    $('#sbEdit').hidden = list.length > 1;
+    let cnt = selbar.querySelector('.cnt');
+    if (list.length > 1){ if (!cnt){ cnt = document.createElement('span'); cnt.className = 'cnt'; selbar.prepend(cnt); } cnt.textContent = list.length + ' textos'; } else cnt?.remove();
+    const bw = selbar.offsetWidth, bh = selbar.offsetHeight;
+    let left = r.left + (x0 + x1) / 2 * kx - bw / 2, top = r.top + y0 * ky - bh - 8;
+    if (top < 6) top = r.top + y1 * ky + 8;
+    left = clamp(left, 6, innerWidth - bw - 6); top = clamp(top, 6, innerHeight - bh - 6);
+    selbar.style.left = left + 'px'; selbar.style.top = top + 'px';
+  }
+  $('#sbEdit').onclick = () => selected && openEditor(selected);
+  $('#sbDup').onclick = () => { const l = selList(); if (l.length) dupItems(l); };
+  $('#sbDel').onclick = () => { const l = selList(); if (l.length){ removeItems(l); undoAvisoItens(l.length); } };
+  selbar.addEventListener('pointerdown', e => e.stopPropagation());
   function fit(){
     [W, H] = dimsOf(S());
     const wrap = $('#wrap');
@@ -1370,6 +1420,12 @@
       const cv = document.createElement('canvas'); b.appendChild(cv);
       const n = document.createElement('span'); n.textContent = i + 1; b.appendChild(n);
       b.onclick = e => thumbClick(e, i);
+      b.draggable = true;
+      b.addEventListener('dragstart', e => { if (pickMode){ e.preventDefault(); return; } e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; b.classList.add('dragging'); });
+      b.addEventListener('dragend', () => $$('.thumb').forEach(t => t.classList.remove('dragging', 'dragover')));
+      b.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('dragover'); });
+      b.addEventListener('dragleave', () => b.classList.remove('dragover'));
+      b.addEventListener('drop', e => { e.preventDefault(); const from = +e.dataTransfer.getData('text/plain'); if (Number.isInteger(from) && from !== i) moveSlideTo(from, i); });
       strip.appendChild(b); drawThumb(i, cv);
     });
     const add = document.createElement('button'); add.className = 'thumb add'; add.textContent = '+'; add.title = 'Novo story';
@@ -1400,16 +1456,21 @@
     slides.splice(cur + 1, 0, copy); cur++; buildStrip(); go(cur); toast('Story duplicado');
   };
   $('#delSlideBtn').onclick = () => {
+    checkpoint();
     if (slides.length === 1) slides = [newSlide()]; else slides.splice(cur, 1);
-    cur = Math.min(cur, slides.length - 1); buildStrip(); go(cur); toast('Story excluído · Ctrl+Z desfaz');
+    cur = Math.min(cur, slides.length - 1); buildStrip(); go(cur); toastAct('Story excluído', 'Desfazer', undo);
   };
+  function moveSlideTo(from, to){
+    if (from < 0 || to < 0 || from >= slides.length || to >= slides.length) return;
+    const [sl] = slides.splice(from, 1); slides.splice(to, 0, sl); cur = to; buildStrip(); go(cur);
+  }
   function moveSlide(d){
     const j = cur + d; if (j < 0 || j >= slides.length) return;
     [slides[cur], slides[j]] = [slides[j], slides[cur]]; cur = j; buildStrip(); go(cur);
   }
   $('#leftBtn').onclick = () => moveSlide(-1);
   $('#rightBtn').onclick = () => moveSlide(1);
-  $('#clearTextsBtn').onclick = () => { S().items = []; selected = null; render(); toast('Textos apagados · Ctrl+Z desfaz'); };
+  $('#clearTextsBtn').onclick = () => { checkpoint(); S().items = []; selected = null; render(); toastAct('Textos apagados', 'Desfazer', undo); };
 
   // ================= seleção de vários stories =================
   function thumbClick(e, i){
@@ -1434,13 +1495,15 @@
   $('#pickBtn').onclick = () => { pickMode = true; picked.clear(); picked.add(S()); lastPickIdx = cur; updatePick(); };
   $('#pickCancel').onclick = exitPick;
   $('#pickAll').onclick = () => { if (picked.size === slides.length) picked.clear(); else slides.forEach(s => picked.add(s)); updatePick(); };
-  $('#pickTexts').onclick = () => { const n = picked.size; picked.forEach(s => s.items = []); selected = null; buildStrip(); render(); toast(`Textos apagados em ${n} stories · Ctrl+Z desfaz`); };
+  $('#pickTexts').onclick = () => { checkpoint(); const n = picked.size; picked.forEach(s => s.items = []); selected = null; buildStrip(); render(); toastAct(`Textos apagados em ${n} stories`, 'Desfazer', undo); };
   $('#pickPhotos').onclick = () => { const n = picked.size; picked.forEach(s => { s.img = null; s.blur = null; }); buildStrip(); fit(); toast(`Fotos retiradas de ${n} stories · Ctrl+Z desfaz`); };
   $('#pickDel').onclick = () => {
     const n = picked.size, curSl = S();
+    if (n > 1 && !confirm(`Excluir ${n} stories? Dá para desfazer logo depois.`)) return;
+    checkpoint();
     slides = slides.filter(s => !picked.has(s)); if (!slides.length) slides = [newSlide()];
     cur = Math.max(0, Math.min(slides.indexOf(curSl) >= 0 ? slides.indexOf(curSl) : cur, slides.length - 1));
-    exitPick(); selected = null; buildStrip(); fit(); toast(`${n} ${n > 1 ? 'stories excluídos' : 'story excluído'} · Ctrl+Z desfaz`);
+    exitPick(); selected = null; buildStrip(); fit(); toastAct(`${n} ${n > 1 ? 'stories excluídos' : 'story excluído'}`, 'Desfazer', undo);
   };
   $('#pickStyle').onclick = () => openStyles();
 
@@ -1713,8 +1776,16 @@
   $('#format').onchange = e => { format = e.target.value; buildStrip(); fit(); };
 
   // ================= textos =================
-  function select(it){ selected = it; render(); }
-  function removeItem(it){ S().items = S().items.filter(x => x !== it); if (selected === it) selected = null; render(); }
+  const multi = new Set();   // textos extras selecionados junto com o principal (Shift + clique)
+  const selList = () => { if (!selected){ multi.clear(); return []; } const its = S().items; return [selected, ...[...multi].filter(x => x !== selected && its.includes(x))]; };
+  function select(it){ multi.clear(); selected = it; render(); }
+  function removeItem(it){ S().items = S().items.filter(x => x !== it); multi.delete(it); if (selected === it) selected = null; render(); }
+  function removeItems(list){ checkpoint(); list.forEach(removeItem); }
+  const undoAvisoItens = n => toastAct(n > 1 ? `${n} textos apagados` : 'Texto apagado', 'Desfazer', undo);
+  function dupItems(list){
+    const sl = S(), copies = list.map(it => { const c = JSON.parse(JSON.stringify(it)); c.x = clamp(it.x + .03, .02, .98); c.y = clamp(it.y + .02, .02, .98); return c; });
+    sl.items.push(...copies); multi.clear(); selected = copies[0]; copies.slice(1).forEach(c => multi.add(c)); render();
+  }
   function newText(x, y, band){
     const sl = S(), it = { ...baseItem(), x, y, ...lastStyle };
     if (isTrio(sl)){   // fotos empilhadas: texto embaixo da foto tocada, no estilo dos outros
@@ -1731,7 +1802,7 @@
     sl.items.push(it); openEditor(it);
   }
   $('#addBtn').onclick = () => newText(0.5, 0.5);
-  $('#delTextBtn').onclick = () => selected && removeItem(selected);
+  $('#delTextBtn').onclick = () => { const l = selList(); if (l.length){ removeItems(l); undoAvisoItens(l.length); } };
 
   function hit(p){
     const items = S().items;
@@ -1756,10 +1827,17 @@
     const sl = S();
     if (ptrs.size === 1){
       const it = hit(p);
-      if (it){ if (!sl.card){ sl.items.splice(sl.items.indexOf(it), 1); sl.items.push(it); }   // no cartão a ordem dos parágrafos importa
-               const wasSel = selected === it;
-               select(it);
-               g = { t:'drag', it, p0:p, x0:it.x, y0:it.y, moved:false, wasSel }; }
+      if (it && e.shiftKey && !editing){   // Shift + clique: junta ou tira um texto da seleção
+        if (!selected) select(it);
+        else if (it === selected){ if (multi.size){ selected = [...multi][0]; multi.delete(selected); } }
+        else multi.has(it) ? multi.delete(it) : multi.add(it);
+        render(); g = { t:'idle' }; return;
+      }
+      if (it){ const group = selected && multi.size && (it === selected || multi.has(it)) ? selList() : null;
+               if (!group){ if (!sl.card){ sl.items.splice(sl.items.indexOf(it), 1); sl.items.push(it); }   // no cartão a ordem dos parágrafos importa
+                            var wasSel = selected === it; select(it); }
+               g = { t:'drag', it, p0:p, x0:it.x, y0:it.y, moved:false, wasSel: group ? false : wasSel,
+                     group: group ? group.map(o => ({ o, x0:o.x, y0:o.y })) : null }; }
       else g = { t:'empty', p0:p, moved:false, hadSel:!!selected, ph0:{ ...sl.ph },
                  pi: isTrio(sl) ? panelAt(sl, p.y) : -1, pp0: isTrio(sl) ? { ...(sl.panels?.[panelAt(sl, p.y)] || {}) } : null,
                  inImg: !!(sl.card && inRect(p, sl._card?.img)), inAvatar: !!(sl.card && inRect(p, sl._card?.avatar)) };
@@ -1797,6 +1875,7 @@
       if (guide.x) x = .5; if (guide.y) y = .5;
       if (sl.card || isTrio(sl)){ guide = null; cardDrag = g.it; }
       g.it.x = x; g.it.y = y;
+      if (g.group) g.group.forEach(m => { if (m.o !== g.it){ m.o.x = m.x0 + (x - g.x0); m.o.y = m.y0 + (y - g.y0); } });
       g.over = overTrash(p.cx, p.cy); trash.classList.toggle('hot', g.over);
       canvas.style.cursor = 'grabbing'; render();
     } else if ((g.t === 'pinch' || g.t === 'ppinch') && ptrs.size >= 2){
@@ -1831,8 +1910,9 @@
     const ok = e.type === 'pointerup';
     if (g?.t === 'drag'){
       trash.classList.remove('show','hot'); guide = null;
-      if (g.moved && g.over) removeItem(g.it);
-      else if (!g.moved && ok && g.wasSel) openEditor(g.it);   // 1º clique seleciona (Delete apaga direto); clicar de novo abre o editor
+      if (g.moved && g.over){ const l = g.group ? g.group.map(m => m.o) : [g.it]; removeItems(l); undoAvisoItens(l.length); }
+      else if (!g.moved && ok && g.wasSel) openEditor(g.it);
+      else if (!g.moved && ok && g.group) select(g.it);   // 1º clique seleciona (Delete apaga direto); clicar de novo abre o editor
       else if (g.moved && S().card) S().items.sort((a, b) => a.y - b.y);   // soltou no meio de outros parágrafos: muda a ordem
       else if (g.moved && isTrio(S())) g.it.band = panelAt(S(), g.it.y * H);   // soltou em outra foto: o texto muda de foto
       cardDrag = null; g = null;
@@ -1886,8 +1966,15 @@
     if (mod && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k === 'y'){ e.preventDefault(); redo(); return; }
     if (e.key === 'Escape' && pickMode){ exitPick(); return; }
+    if (selected && !mod && e.key.startsWith('Arrow')){   // com texto selecionado, as setas o movem (Shift = passo maior)
+      e.preventDefault();
+      const st = (e.shiftKey ? 20 : 2), dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+      selList().forEach(it => { it.x = clamp(it.x + dx / W, 0, 1); it.y = clamp(it.y + dy / H, 0, 1); });
+      render(); return;
+    }
     if (e.key === 'ArrowRight'){ go(cur + 1); return; }
     if (e.key === 'ArrowLeft'){ go(cur - 1); return; }
+    if (mod && k === 'd' && selected){ e.preventDefault(); dupItems(selList()); return; }
     if (!selected){
       // sem texto selecionado: Delete apaga o(s) story(s) selecionado(s) na faixa de miniaturas
       if (e.key === 'Delete' || e.key === 'Backspace'){
@@ -1896,7 +1983,7 @@
       }
       return;
     }
-    if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); removeItem(selected); }
+    if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); const l = selList(); removeItems(l); undoAvisoItens(l.length); }
     else if (e.key === 'Enter'){ e.preventDefault(); openEditor(selected); }
   });
 
@@ -1915,6 +2002,7 @@
     hIdx = hist.length - 1; updateUndoUI();
   }
   function scheduleCommit(){ clearTimeout(commitT); commitT = setTimeout(commit, 350); }
+  const checkpoint = () => { clearTimeout(commitT); commit(); };   // guarda o estado de agora antes de uma exclusão, para o "Desfazer" voltar exatamente a ele
   function applySnap(st, at){
     format = st.format;
     slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
@@ -3200,38 +3288,50 @@ REGRAS DO FORMATO
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
-  async function deliver(files){
+  async function deliver(files, zipName){
     if (coarse && navigator.canShare?.({ files })){
       try { await navigator.share({ files }); return; } catch (err) { if (err.name === 'AbortError') return; }
     }
     if (files.length === 1){ download(files[0], files[0].name); toast(`Imagem salva: ${files[0].name} · ${lastOutDims} px`); }
-    else { const z = format === 'story' ? 'stories' : 'posts'; download(await makeZip(files), `${z}.zip`); toast(`${files.length} imagens salvas em ${z}.zip · ${lastOutDims} px cada`); }
+    else { const z = zipName || (format === 'story' ? 'stories' : 'posts'); download(await makeZip(files), `${z}.zip`); toast(`${files.length} imagens salvas em ${z}.zip · ${lastOutDims} px cada`); }
   }
   $('#saveBtn').onclick = async () => {
     if (editing) closeEditor(); await document.fonts.ready;
     const b = await slideBlob(S());
     deliver([new File([b], outName(cur), { type:b.type })]);
   };
-  let exFiles = [], exUrls = [];
+  let exFiles = [], exUrls = [], exOn = new Set();
   const freeEx = () => { exUrls.forEach(u => URL.revokeObjectURL(u)); exUrls = []; };
+  const zipBase = () => format === 'story' ? 'stories' : 'posts';
+  function exRefresh(){
+    const n = exOn.size, mb = exFiles.filter((f, i) => exOn.has(i)).reduce((a, f) => a + f.size, 0) / 1048576;
+    $('#exInfo').innerHTML = `<b>${n}</b> de ${exFiles.length} ${exFiles.length > 1 ? 'imagens marcadas' : 'imagem'} · ${lastOutDims} px · ${mb.toFixed(1)} MB. ${exFiles.length > 1 ? 'Toque numa miniatura para marcar ou desmarcar. O ZIP vem numerado, na ordem.' : ''}`;
+    $('#exGo').textContent = n > 1 ? `⬇ Baixar ZIP (${n})` : '⬇ Baixar imagem'; $('#exGo').disabled = !n;
+    $('#exNameLbl').hidden = n < 2;
+    $$('#exGrid figure').forEach((fg, i) => fg.classList.toggle('off', !exOn.has(i)));
+  }
   $('#saveAllBtn').onclick = async () => {
     if (editing) closeEditor(); await document.fonts.ready;
     toast('Gerando as imagens…');
     const files = [];
     for (let i = 0; i < slides.length; i++){ const b = await slideBlob(slides[i]); files.push(new File([b], outName(i), { type:b.type })); }
-    exFiles = files; freeEx();
+    exFiles = files; exOn = new Set(files.keys()); freeEx();
     const grid = $('#exGrid'); grid.innerHTML = '';
-    files.forEach(f => {
+    files.forEach((f, i) => {
       const u = URL.createObjectURL(f); exUrls.push(u);
-      const fg = document.createElement('figure'), im = new Image(), cp = document.createElement('figcaption');
-      im.src = u; im.alt = f.name; cp.textContent = f.name; fg.append(im, cp); grid.appendChild(fg);
+      const fg = document.createElement('figure'), im = new Image(), cp = document.createElement('figcaption'), ck = document.createElement('span');
+      im.src = u; im.alt = f.name; cp.textContent = f.name; ck.className = 'ck'; ck.textContent = '✓';
+      fg.onclick = () => { exOn.has(i) ? exOn.delete(i) : exOn.add(i); exRefresh(); };
+      fg.append(im, ck, cp); grid.appendChild(fg);
     });
-    const mb = files.reduce((a, f) => a + f.size, 0) / 1048576;
-    $('#exInfo').innerHTML = `<b>${files.length}</b> ${files.length > 1 ? 'imagens' : 'imagem'} · ${lastOutDims} px · ${mb.toFixed(1)} MB. ${files.length > 1 ? 'Serão baixadas em um ZIP, numeradas na ordem.' : ''}`;
-    $('#exGo').textContent = files.length > 1 ? '⬇ Baixar ZIP' : '⬇ Baixar imagem';
-    openModal('#exportModal');
+    $('#exName').value = zipBase();
+    exRefresh(); openModal('#exportModal');
   };
-  $('#exGo').onclick = () => { const f = exFiles; closeModals(); deliver(f); };
+  $('#exGo').onclick = () => {
+    const f = exFiles.filter((_, i) => exOn.has(i)); if (!f.length) return;
+    const nm = $('#exName').value.trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '-') || zipBase();
+    closeModals(); deliver(f, nm);
+  };
   $('#exportModal').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.hasAttribute('data-close')) setTimeout(freeEx, 0); });
   $('#newBtn').onclick = () => {
     if (!confirm('Começar um projeto novo? Os stories atuais serão apagados (dá para desfazer com Ctrl+Z).')) return;
@@ -3240,24 +3340,76 @@ REGRAS DO FORMATO
   };
 
   // ================= guardar textos no navegador =================
-  let saveT;
+  // fotos ficam no IndexedDB (os blobs), e o localStorage guarda só a referência de cada foto
+  const IDB = (() => {
+    let dbp;
+    const open = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open('texto-na-foto', 1); r.onupgradeneeded = () => r.result.createObjectStore('imgs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('imgs', mode), out = fn(t.objectStore('imgs')); t.oncomplete = () => res(out?.result); t.onerror = t.onabort = () => rej(t.error); }));
+    return { put:(k, v) => tx('readwrite', st => st.put(v, k)), get:k => tx('readonly', st => st.get(k)), keys:() => tx('readonly', st => st.getAllKeys()), del:k => tx('readwrite', st => st.delete(k)) };
+  })();
+  const pidOf = im => im._pid ||= 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const storedPids = new Set();
+  const blobOf = im => im instanceof HTMLCanvasElement ? new Promise(r => im.toBlob(r, 'image/jpeg', .95)) : fetch(im.src).then(r => r.blob());
+  async function persistImgs(list){
+    const ok = new Set();
+    for (const im of list){
+      const id = pidOf(im);
+      if (!storedPids.has(id)){ try { await IDB.put(id, await blobOf(im)); storedPids.add(id); } catch { continue; } }
+      ok.add(id);
+    }
+    return ok;
+  }
+  let saveT, saveSeq = 0, imgsLoading = false;   // enquanto as fotos antigas voltam, não regrava (senão apagaria o que ainda não carregou)
   function scheduleSave(){
     clearTimeout(saveT);
-    saveT = setTimeout(() => {
+    saveT = setTimeout(async () => {
+      if (imgsLoading){ scheduleSave(); return; }
+      const seq = ++saveSeq, imgs = new Set();
+      slides.forEach(sl => { if (sl.img) imgs.add(sl.img); (sl.panels || []).forEach(q => q.img && imgs.add(q.img)); });
+      let ok = new Set(); try { ok = await persistImgs([...imgs]); } catch {}
+      if (seq !== saveSeq) return;   // veio uma alteração mais nova enquanto salvava
+      const ref = im => im && ok.has(im._pid) ? im._pid : null;
       try { localStorage.setItem(STORE, JSON.stringify({ format, cur, lastStyle,
-        slides: slides.map(s => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items })) })); } catch {}
+        slides: slides.map(s => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items,
+          img:ref(s.img), ph:s.ph, blurBg:s.blurBg, panels: s.panels?.map(q => ({ img:ref(q.img), x:q.x, y:q.y, s:q.s })) })) })); } catch {}
+      // limpa do IndexedDB as fotos que não estão mais no projeto
+      IDB.keys().then(ks => ks.filter(k => !ok.has(k)).forEach(k => { storedPids.delete(k); IDB.del(k).catch(() => {}); })).catch(() => {});
     }, 500);
   }
+  let savedData = null;
   function restore(){
     try {
       const d = JSON.parse(localStorage.getItem(STORE) || 'null');
       if (!d?.slides?.length) return false;
       format = (FORMATS[d.format] || d.format === 'original') ? d.format : 'story';
-      slides = d.slides.map(s => Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) }));
+      slides = d.slides.map(s => {
+        const sl = Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) });
+        if (s.ph) sl.ph = { ...defPh(), ...s.ph };
+        if (typeof s.blurBg === 'boolean') sl.blurBg = s.blurBg;
+        if (sl.panels && s.panels) sl.panels.forEach((q, i) => { const o = s.panels[i]; if (o){ q.x = o.x || 0; q.y = o.y || 0; q.s = o.s || 1; } });
+        return sl;
+      });
       cur = clamp(d.cur || 0, 0, slides.length - 1);
       if (d.lastStyle) lastStyle = { ...lastStyle, ...d.lastStyle };
-      return slides.some(s => s.items.length);
+      savedData = d;
+      return slides.some(s => s.items.length) || d.slides.some(s => s.img || s.panels?.some(q => q.img));
     } catch { return false; }
+  }
+  // recoloca as fotos guardadas (assíncrono: o editor já abre com os textos)
+  async function restoreImages(){
+    const d = savedData; if (!d) return 0;
+    imgsLoading = true; const orig = slides.slice();
+    let n = 0;
+    const load = async id => { try { const b = await IDB.get(id); if (!b) return null; const im = await readImage(b); im._pid = id; storedPids.add(id); n++; return im; } catch { return null; } };
+    try {
+      for (let i = 0; i < orig.length; i++){
+        const o = d.slides[i], sl = orig[i]; if (!o) continue;
+        if (o.img){ const im = await load(o.img); if (im) sl.img = im; }
+        if (sl.panels && o.panels) for (let k = 0; k < sl.panels.length; k++) if (o.panels[k]?.img){ const im = await load(o.panels[k].img); if (im) sl.panels[k].img = im; }
+      }
+    } finally { imgsLoading = false; }
+    if (n){ hist.length = 0; hIdx = -1; buildStrip(); fit(); commit(); updateUndoUI(); }
+    return n;
   }
 
   // ================= início =================
@@ -3270,7 +3422,7 @@ REGRAS DO FORMATO
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   buildStrip(); fit(); commit(); updateUndoUI();
-  if (restored) toast('Seus textos foram recuperados. As fotos precisam ser carregadas de novo.', 3500);
+  if (restored) restoreImages().then(n => toast(n ? 'Seu projeto foi recuperado, com as fotos.' : 'Seus textos foram recuperados. As fotos precisam ser carregadas de novo.', 3500));
   Promise.all([...Object.values(FONTS).flatMap(f => [0, boldW(f)].map(w => document.fonts.load(fontStr(f, 40, w)).catch(() => {}))),
                document.fonts.load(`700 40px ${POST_FONT}`).catch(() => {})])
     .then(() => { buildStrip(); render(); if (editing) layoutTA(); });
