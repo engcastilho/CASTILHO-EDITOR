@@ -53,6 +53,8 @@
   .bar .sp { flex:1; }
   #counter, #pickCount { font-weight:700; }
   #pickbar { background:#2a1424; }
+  #pickbar .pksep { width:1px; align-self:stretch; margin:2px 4px; background:#4a2a3e; }
+  #pickbar { overflow-x:auto; }
   .lbl { color:var(--muted); }
   #bgSwatches { display:flex; gap:5px; align-items:center; }
   .bsw { width:22px; height:22px; flex:0 0 22px; border-radius:6px; border:1px solid rgba(255,255,255,.35); padding:0; position:relative; overflow:hidden; }
@@ -520,7 +522,7 @@
 <div class="bar" id="pickbar" hidden>
   <span id="pickCount"></span>
   <button class="btn sm" id="pickAll">Selecionar todos</button>
-  <span class="sp"></span>
+  <span class="pksep"></span>
   <button class="btn sm pk" id="pickStyle">🎨 Aplicar estilo</button>
   <button class="btn sm pk" id="pickTexts">🧹 Apagar textos</button>
   <button class="btn sm pk" id="pickPhotos">✕ Tirar fotos</button>
