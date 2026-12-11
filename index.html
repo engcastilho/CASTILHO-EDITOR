@@ -175,6 +175,10 @@
   /* ---------- janelas ---------- */
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:none; align-items:center; justify-content:center; z-index:40; padding:16px; }
   .modal.open { display:flex; }
+  #exGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; margin:10px 0; max-height:55vh; overflow:auto; }
+  #exGrid figure { margin:0; text-align:center; font-size:12px; color:var(--muted,#9a9aa8); }
+  #exGrid img { width:100%; display:block; border-radius:8px; background:#222; box-shadow:0 1px 6px rgba(0,0,0,.4); }
+  #exGrid figcaption { margin-top:4px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; width:min(780px,100%); max-height:100%; overflow:auto; padding:16px 18px; user-select:text; }
   .card-h { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
   .card-h b { font-size:18px; flex:1; }
@@ -603,6 +607,17 @@
     <button class="btn" id="tplThis">Só neste story</button>
     <button class="btn" id="tplPicked" hidden></button>
     <button class="btn primary" id="tplAll">Aplicar em todos</button>
+  </div>
+</div></div>
+
+<!-- Pré-visualização da exportação -->
+<div class="modal" id="exportModal"><div class="card">
+  <div class="card-h"><b>👁 Pré-visualização</b><button class="x" data-close>✕</button></div>
+  <div class="muted" id="exInfo"></div>
+  <div id="exGrid"></div>
+  <div class="row-l"><span class="sp"></span>
+    <button class="btn" data-close>Voltar e ajustar</button>
+    <button class="btn primary" id="exGo">⬇ Baixar</button>
   </div>
 </div></div>
 
@@ -3195,13 +3210,27 @@ REGRAS DO FORMATO
     const b = await slideBlob(S());
     deliver([new File([b], outName(cur), { type:b.type })]);
   };
+  let exFiles = [], exUrls = [];
+  const freeEx = () => { exUrls.forEach(u => URL.revokeObjectURL(u)); exUrls = []; };
   $('#saveAllBtn').onclick = async () => {
     if (editing) closeEditor(); await document.fonts.ready;
     toast('Gerando as imagens…');
     const files = [];
     for (let i = 0; i < slides.length; i++){ const b = await slideBlob(slides[i]); files.push(new File([b], outName(i), { type:b.type })); }
-    deliver(files);
+    exFiles = files; freeEx();
+    const grid = $('#exGrid'); grid.innerHTML = '';
+    files.forEach(f => {
+      const u = URL.createObjectURL(f); exUrls.push(u);
+      const fg = document.createElement('figure'), im = new Image(), cp = document.createElement('figcaption');
+      im.src = u; im.alt = f.name; cp.textContent = f.name; fg.append(im, cp); grid.appendChild(fg);
+    });
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1048576;
+    $('#exInfo').innerHTML = `<b>${files.length}</b> ${files.length > 1 ? 'imagens' : 'imagem'} · ${lastOutDims} px · ${mb.toFixed(1)} MB. ${files.length > 1 ? 'Serão baixadas em um ZIP, numeradas na ordem.' : ''}`;
+    $('#exGo').textContent = files.length > 1 ? '⬇ Baixar ZIP' : '⬇ Baixar imagem';
+    openModal('#exportModal');
   };
+  $('#exGo').onclick = () => { const f = exFiles; closeModals(); deliver(f); };
+  $('#exportModal').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.hasAttribute('data-close')) setTimeout(freeEx, 0); });
   $('#newBtn').onclick = () => {
     if (!confirm('Começar um projeto novo? Os stories atuais serão apagados (dá para desfazer com Ctrl+Z).')) return;
     if (editing) closeEditor();
