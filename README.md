@@ -38,7 +38,10 @@ Depois da primeira visita, o editor abre mesmo sem internet (`sw.js`).
 
 | Arquivo | Para quê |
 |---|---|
-| `index.html` | O editor inteiro (HTML, CSS e JavaScript) |
+| `index.html` | Estrutura da página |
+| `css/app.css` | Estilos |
+| `js/app.js` | Toda a lógica do editor |
+| `tests/e2e.js` | Testes automáticos (`node tests/e2e.js`, precisa do pacote `playwright`) |
 | `manifest.webmanifest` | Dados do app instalável (nome, cores, ícones) |
 | `sw.js` | Service worker: funcionamento offline |
 | `icons/` | Ícones do app |
