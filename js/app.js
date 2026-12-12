@@ -1253,7 +1253,15 @@
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))){ e.preventDefault(); closeEditor(); }
       return;
     }
-    if ($('.modal.open')){ if (e.key === 'Escape') closeModals(); return; }
+    if ($('.modal.open')){
+      if (e.key === 'Escape') closeModals();
+      // espaço no vídeo: ouvir/parar o trecho da música (ou a prévia, se ela estiver tocando; sem música, inicia a prévia)
+      else if (e.key === ' ' && $('#videoModal.open') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !(vjob && !vjob.preview)){
+        e.preventDefault(); document.activeElement?.blur?.();
+        if (vjob) vjob.cancel(); else if (audio.buf) $('#aPlay').click(); else startPreview();
+      }
+      return;
+    }
     if (boardOn()){ if (e.key === 'Escape' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeBoard(); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
@@ -2598,9 +2606,10 @@ REGRAS DO FORMATO
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
   async function makeVideo(opts = {}){
-    const A = opts.audio || audio, mime = vidMime(!!A.buf), list = opts.list || vList(); if (!mime || !list.length) return null;
-    const { type, T, F, q } = vParams(list.length, A), n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
-    $('#vGo').hidden = true; $('#vCancel').hidden = false; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
+    const prev = !!opts.preview;   // prévia: só toca na tela (com o som), sem gravar nem baixar
+    const A = opts.audio || audio, mime = prev ? 'preview' : vidMime(!!A.buf), list = opts.list || vList(); if (!mime || !list.length) return null;
+    const { type, T, F, q: q0 } = vParams(list.length, A), q = prev ? 540 : q0, n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
+    $('#vGo').hidden = $('#vPrev').hidden = true; $('#vCancel').hidden = false; $('#vCancel').textContent = prev ? '⏹ Parar prévia' : 'Cancelar'; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vStatus').textContent = pre + 'Preparando os stories…';
     await document.fonts.ready;
     const { VW, VH, frames } = inProject(opts.proj, () => { const [VW, VH] = videoDims(q); return { VW, VH, frames: list.map(sl => slideFrame(sl, VW, VH)) }; });
@@ -2619,7 +2628,7 @@ REGRAS DO FORMATO
     };
     paintAt(0);
     stopAudioPreview();
-    const stream = vidCanvas.captureStream(30);
+    const stream = prev ? { getTracks: () => [] } : vidCanvas.captureStream(30);
     // áudio de fundo: toca a música num AudioContext e mistura a faixa no vídeo
     let actx = null, src = null;
     if (A.buf){
@@ -2635,16 +2644,16 @@ REGRAS DO FORMATO
         g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
         g.gain.setValueAtTime(vol, t0 + total - fo); g.gain.linearRampToValueAtTime(0, t0 + total);
       } else g.gain.value = vol;
-      src.connect(g).connect(dest);
-      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      src.connect(g).connect(prev ? actx.destination : dest);
+      if (!prev) stream.addTrack(dest.stream.getAudioTracks()[0]);
       if (looping) src.start(t0, off); else src.start(t0, off, segLen);
     }
     const clockNow = () => actx ? actx.currentTime : performance.now() / 1000;
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
+    const rec = prev ? { state:'recording', pause(){}, resume(){}, start(){}, stop(){ this.state = 'inactive'; } } : new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
     const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    const stopped = new Promise(r => rec.onstop = r);
+    const stopped = prev ? Promise.resolve() : new Promise(r => rec.onstop = r);
     let elapsed = 0, last = clockNow(), paused = false, cancelled = false;
-    vjob = { cancel(){ cancelled = true; } };
+    vjob = { preview:prev, cancel(){ cancelled = true; } };
     const onVis = async () => {
       if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; if (actx) await actx.suspend(); }
       else if (!document.hidden && paused){ if (actx) await actx.resume(); last = clockNow(); rec.resume(); paused = false; }
@@ -2661,6 +2670,7 @@ REGRAS DO FORMATO
         const t = Math.min(elapsed, total), i = paintAt(t);
         $('#vBar').style.width = (100 * t / total) + '%';
         $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
+          : prev ? `▶ Prévia… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`
           : pre + `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
         if (elapsed >= total + 0.25) return done();
         setTimeout(tick, 1000/30);
@@ -2671,7 +2681,8 @@ REGRAS DO FORMATO
     if (rec.state !== 'inactive') rec.stop();
     await stopped; stream.getTracks().forEach(t => t.stop()); vjob = null;
     if (actx){ try { src.stop(); } catch {} actx.close(); }
-    $('#vGo').hidden = false; $('#vCancel').hidden = true;
+    $('#vGo').hidden = $('#vPrev').hidden = false; $('#vCancel').hidden = true; $('#vCancel').textContent = 'Cancelar';
+    if (prev){ $('#vStatus').textContent = cancelled ? 'Prévia parada.' : 'Fim da prévia. Gostou? Clique em Gerar vídeo.'; $('#vBar').style.width = '0'; return null; }
     if (cancelled){ $('#vStatus').textContent = 'Gravação cancelada.'; $('#vBar').style.width = '0'; return null; }
     const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime.split(';')[0] });
     if (opts.batch) return { blob, ext, total, VW, VH };
@@ -2702,6 +2713,13 @@ REGRAS DO FORMATO
     download(zip, vidFile.name);
   }
   $('#vGo').onclick = () => vBatch ? makeAllVideos() : makeVideo();
+  // prévia ao vivo (mesma linha do tempo do vídeo, com transições e música); no modo "todos" mostra o carrossel escolhido em "Música do carrossel"
+  function startPreview(){
+    if (vjob) return;
+    if (vBatch){ const p = projects.find(q => q.audio === audio) || projects[active]; return makeVideo({ preview:true, list:p.slides, proj:p, audio:audioOf(p) }); }
+    return makeVideo({ preview:true });
+  }
+  $('#vPrev').onclick = startPreview;
   $('#vDown').onclick = () => vidFile && download(vidFile, vidFile.name);
   $('#vShare').onclick = async () => { try { await navigator.share({ files:[vidFile] }); } catch {} };
 
