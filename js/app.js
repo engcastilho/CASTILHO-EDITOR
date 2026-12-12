@@ -17,6 +17,7 @@
     assinatura:{ label:'Assinatura', family:'Courgette, "Brush Script MT", cursive', weight:400, upper:false, spacing:0, lh:1.3 },
     legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
     tech:     { label:'Tech',     family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.006, lh:1.16 },
+    techleve: { label:'Tech leve', family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.004, lh:1.1 },
     jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
   };
   const fontStr = (f, fs, w) => `${f.style || 'normal'} ${w || f.weight} ${fs}px ${f.family}`;
@@ -76,9 +77,9 @@
                   alias:['duasfotos','2fotos','duo','legenda','podcast','corte'],
                   title:{ font:'legenda', color:'#ffffff', size:.04 }, body:{ font:'legenda', color:'#ffffff', size:.04 } },
     capa:       { name:'Capa tech (destaque roxo)', cover:true, accent:'#9b6bff', place:'center', gap:.022, long:true,
-                  hint:'carrossel em fundo preto: o card 1 é a capa (foto escurecida embaixo, título grande e subtítulo à esquerda, com degradê de branco para roxo) e os outros trazem parágrafos curtos, com trechos *entre asteriscos* em roxo',
+                  hint:'carrossel em fundo preto: o card 1 é a capa (foto escurecida embaixo, título grande e subtítulo à esquerda, com degradê de branco para roxo) e os outros trazem parágrafos curtos, também com degradê de branco para roxo',
                   alias:['capatech','roxo','destaqueroxo','capaetexto','tech','capaeparagrafos'],
-                  title:{ font:'tech', color:'#ffffff', align:'left', size:.064 }, body:{ font:'tech', color:'#ffffff', align:'left', size:.036 } },
+                  title:{ font:'tech', color:'#ffffff', align:'left', size:.064 }, body:{ font:'techleve', color:'#ffffff', align:'left', size:.036 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
@@ -1613,8 +1614,8 @@
                           align:st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
-      if (T.cover && isCover){   // capa: degradê de branco para roxo ao longo do bloco (no lugar de trechos coloridos)
-        Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' });
+      if (T.cover){   // capa e páginas: degradê de branco para roxo ao longo da coluna (no lugar de trechos coloridos)
+        Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' }); if (!isCover) it.font = T.body.font;
         if (it.spans) { it.spans = it.spans.filter(z => z.b).map(({ c, ...z }) => z); if (!it.spans.length) delete it.spans; }
       }
       if (!it.bg && !it.color2){   // contraste com o fundo do story
@@ -1626,7 +1627,7 @@
     stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
     if (T.cover) withDims(sl, () => {   // todos os blocos começam na mesma margem esquerda
       const m = isCover ? .1 : .115;
-      sl.items.forEach(it => { const L = layout(ctx, it); it.x = (m * W + L.colW / 2 + L.padX) / W; });
+      sl.items.forEach(it => { const L = layout(ctx, it); it.x = (m * W + L.colW / 2) / W; });
     });
   }
   // modelo cartão ("Post"): fundo claro/escuro, texto chapado à esquerda, perfil no topo; o tamanho diminui se o texto não couber
@@ -1938,7 +1939,7 @@ E o mais curioso é que essa gente vai acreditar que ficou inteligente...
 # Card 2
 Sim.
 
-A IA vai emburrecer *muita gente.*
+A IA vai emburrecer muita gente.
 
 Especialmente quem já tinha preguiça de pensar.
 
@@ -1950,7 +1951,7 @@ Não questiona.
 
 Agora ele tem o ChatGPT.
 
-E descobriu uma maneira *extraordinária* de continuar ignorante sem parecer ignorante.` },
+E descobriu uma maneira extraordinária de continuar ignorante sem parecer ignorante.` },
     { name:'Síntese de palestra', tpl:'revista', text:
 `[modelo: revista]
 
@@ -2210,7 +2211,7 @@ Título forte da capa em uma frase.
 Subtítulo curto que desperta curiosidade.
 
 # Card 2
-Parágrafo curto com *um trecho em destaque.*
+Parágrafo curto.
 
 Outro parágrafo curto, uma ideia por parágrafo.
 
@@ -2219,7 +2220,7 @@ REGRAS DO FORMATO
 2. Cada card começa com uma linha "# Card N". Os blocos de um card são separados por uma linha em branco.
 3. Card 1 (capa): linha "[imagem: ...]", um título de até ~70 caracteres e um subtítulo de até ~90 caracteres, sem asteriscos (a capa ganha um degradê de branco para roxo automaticamente).
 4. Cards seguintes: de 4 a 8 parágrafos curtos (uma frase cada, no máximo ~100 caracteres), como uma conversa direta, em ritmo de frases curtas.
-5. Coloque entre *asteriscos* o trecho de 2 a 5 palavras que vai aparecer em roxo. Um ou dois trechos por bloco, no máximo.
+5. Não use asteriscos: o degradê de branco para roxo é aplicado automaticamente em todos os textos.
 6. O último card termina com uma chamada para ação curta.
 7. Não use outros símbolos de markdown, hashtags nem emojis, e não escreva nada fora do roteiro.`;
     if (T.look === 'revista') return `Crie um carrossel para o feed do Instagram no estilo "síntese de revista", sobre: ${tema}
