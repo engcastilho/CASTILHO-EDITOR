@@ -2445,17 +2445,33 @@ REGRAS DO FORMATO
     return c;
   }
   const vList = () => $('#vScope').checked && picked.size ? slides.filter(s => picked.has(s)) : slides;
-  const vParams = () => {
+  const vParams = (cnt) => {
     const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
-    const fit = !!(audio.buf && $('#aFit').checked), n = vList().length;
+    const fit = !!(audio.buf && $('#aFit').checked), n = cnt ?? vList().length;
     if (fit && n) T = Math.max(1, (audio.buf.duration - aStartVal() - (n - 1)*F) / n);
     return { type, T, F, q: +$('#vQ').value, fit };
   };
+  let vBatch = false;
+  // swap temporário de formato e logo (o desenho é síncrono, então só vale dentro de fn)
+  const inProject = (p, fn) => { const sf = format, sg = logo; if (p){ format = p.format; logo = p.logo; } try { return fn(); } finally { format = sf; logo = sg; } };
+  function updateBatchInfo(){
+    syncProj();
+    const mime = vidMime(), { type, F, q, fit } = vParams(1), list = projects.filter(p => p.slides.length);
+    let total = 0, cards = 0;
+    list.forEach(p => { const n = p.slides.length, { T } = vParams(n); total += n*T + (n - 1)*F; cards += n; });
+    $('#vFadeL').hidden = type === 'cut'; $('#vScopeL').hidden = true;
+    $('#vHold').disabled = fit;
+    const min = Math.floor(total / 60), sec = Math.round(total % 60);
+    $('#vInfo').innerHTML = !mime ? '⚠️ Este navegador não consegue gravar vídeo. Use o Chrome, Edge ou Safari atualizados.'
+      : `<b>${list.length}</b> ${list.length > 1 ? 'carrosséis' : 'carrossel'} · ${cards} cards · gravação total ≈ <b>${min ? min + ' min ' : ''}${sec} s</b>, em tempo real, um vídeo depois do outro (deixe esta aba aberta). Sai um <b>ZIP</b> com um vídeo por carrossel, no formato de cada um.`;
+    $('#vGo').disabled = !mime || !list.length;
+  }
   function updateVideoInfo(){
     const hold = $('#vHold'), willFit = !!(audio.buf && $('#aFit').checked);
     if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
     if (!willFit && hold.disabled && hold.dataset.prev) hold.value = hold.dataset.prev;  // e devolve ao desligar
+    if (vBatch){ updateBatchInfo(); return; }
     const n = vList().length, { type, T, F, q, fit } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
     const total = n*T + Math.max(0, n-1)*F;
     $('#vFadeL').hidden = type === 'cut';
@@ -2471,30 +2487,37 @@ REGRAS DO FORMATO
       : `${n} ${n > 1 ? 'stories' : 'story'} · duração ≈ <b>${Math.round(total)} s</b>${fit ? ` (${(Math.round(T*10)/10).toString().replace('.', ',')} s por story)` : ''} · ${VW}×${VH} · ${mime.includes('mp4') ? '<b>MP4</b>' : '<b>WebM</b> (⚠️ o Instagram pode não aceitar WebM — use o Chrome/Edge atualizado para gerar MP4)'}${aInfo}`;
     $('#vGo').disabled = !mime || !n;
   }
-  function openVideo(){
+  function openVideo(batch){
     if (editing) closeEditor();
+    vBatch = batch === true;
     openModal('#videoModal');
-    $('#vScope').checked = pickMode && picked.size > 0;
+    $('#vTitle').textContent = vBatch ? '🎬 Exportar vídeos de todos os carrosséis' : '🎬 Exportar vídeo';
+    $('#vGo').textContent = vBatch ? '🎬 Gerar todos os vídeos' : '🎬 Gerar vídeo';
+    $('#vDown').textContent = vBatch ? '⬇ Baixar ZIP dos vídeos' : '⬇ Baixar vídeo';
+    $('#vScope').checked = !vBatch && pickMode && picked.size > 0;
     $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vBar').style.width = '0'; $('#vStatus').textContent = '';
     updateVideoInfo();
     // prévia: primeiro story
-    const [VW, VH] = videoDims(540), list = vList();
-    vidCanvas.width = VW; vidCanvas.height = VH;
-    if (list[0]) vidCanvas.getContext('2d').drawImage(slideFrame(list[0], VW, VH), 0, 0);
+    syncProj();
+    const first = vBatch ? projects[0] : null, list = vBatch ? first.slides : vList();
+    inProject(first, () => {
+      const [VW, VH] = videoDims(540);
+      vidCanvas.width = VW; vidCanvas.height = VH;
+      if (list[0]) vidCanvas.getContext('2d').drawImage(slideFrame(list[0], VW, VH), 0, 0);
+    });
   }
   ['#vHold','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
-  $('#videoBtn').onclick = openVideo;
+  $('#videoBtn').onclick = () => openVideo();
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
-  async function makeVideo(){
-    const mime = vidMime(), list = vList(); if (!mime || !list.length) return;
-    const { type, T, F, q } = vParams(), n = list.length, total = n*T + (n-1)*F;
+  async function makeVideo(opts = {}){
+    const mime = vidMime(), list = opts.list || vList(); if (!mime || !list.length) return null;
+    const { type, T, F, q } = vParams(list.length), n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
     $('#vGo').hidden = true; $('#vCancel').hidden = false; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
-    $('#vStatus').textContent = 'Preparando os stories…';
+    $('#vStatus').textContent = pre + 'Preparando os stories…';
     await document.fonts.ready;
-    const [VW, VH] = videoDims(q);
-    const frames = list.map(sl => slideFrame(sl, VW, VH));
+    const { VW, VH, frames } = inProject(opts.proj, () => { const [VW, VH] = videoDims(q); return { VW, VH, frames: list.map(sl => slideFrame(sl, VW, VH)) }; });
     vidCanvas.width = VW; vidCanvas.height = VH;
     const x = vidCanvas.getContext('2d');
     const paintAt = t => {
@@ -2551,7 +2574,7 @@ REGRAS DO FORMATO
         const t = Math.min(elapsed, total), i = paintAt(t);
         $('#vBar').style.width = (100 * t / total) + '%';
         $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
-          : `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
+          : pre + `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
         if (elapsed >= total + 0.25) return done();
         setTimeout(tick, 1000/30);
       };
@@ -2562,17 +2585,36 @@ REGRAS DO FORMATO
     await stopped; stream.getTracks().forEach(t => t.stop()); vjob = null;
     if (actx){ try { src.stop(); } catch {} actx.close(); }
     $('#vGo').hidden = false; $('#vCancel').hidden = true;
-    if (cancelled){ $('#vStatus').textContent = 'Gravação cancelada.'; $('#vBar').style.width = '0'; return; }
+    if (cancelled){ $('#vStatus').textContent = 'Gravação cancelada.'; $('#vBar').style.width = '0'; return null; }
     const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime.split(';')[0] });
+    if (opts.batch) return { blob, ext, total, VW, VH };
     if (vidUrl) URL.revokeObjectURL(vidUrl);
     vidUrl = URL.createObjectURL(blob);
-    vidFile = new File([blob], `stories.${ext}`, { type: blob.type });
+    syncProj(); vidFile = new File([blob], `${projects.length > 1 ? slugOf(projects[active].name) : 'stories'}.${ext}`, { type: blob.type });
     const out = $('#vidOut'); out.src = vidUrl; out.hidden = false; vidCanvas.hidden = true;
     $('#vDone').hidden = false; $('#vShare').hidden = !(coarse && navigator.canShare?.({ files:[vidFile] }));
     $('#vStatus').textContent = `✅ Pronto! Vídeo de ${Math.round(total)} s · ${ext.toUpperCase()} · ${VW}×${VH} · ${(blob.size/1048576).toFixed(1)} MB`;
     download(blob, vidFile.name);
+    return { blob, ext, total, VW, VH };
   }
-  $('#vGo').onclick = makeVideo;
+  // um vídeo por carrossel, gravados um depois do outro; no fim sai um ZIP
+  async function makeAllVideos(){
+    syncProj(); if (!vidMime()) return;
+    const list = projects.filter(p => p.slides.length), files = [], used = new Set();
+    $('#vDone').hidden = true; $('#vidOut').hidden = true;
+    for (let k = 0; k < list.length; k++){
+      const p = list[k]; let base = slugOf(p.name), j = 2; const b0 = base; while (used.has(base)) base = `${b0}-${j++}`; used.add(base);
+      const r = await makeVideo({ list:p.slides, proj:p, batch:true, prefix:`Carrossel ${k + 1} de ${list.length} (${p.name}) · ` });
+      if (!r){ $('#vStatus').textContent = 'Gravação cancelada.'; return; }
+      files.push(new File([r.blob], `${base}.${r.ext}`, { type:r.blob.type }));
+    }
+    const zip = await makeZip(files);
+    vidFile = new File([zip], 'videos-carrosseis.zip', { type:'application/zip' });
+    $('#vDone').hidden = false; $('#vShare').hidden = true; $('#vBar').style.width = '100%';
+    $('#vStatus').textContent = `✅ Pronto! ${files.length} ${files.length > 1 ? 'vídeos' : 'vídeo'} em um ZIP · ${(zip.size / 1048576).toFixed(1)} MB`;
+    download(zip, vidFile.name);
+  }
+  $('#vGo').onclick = () => vBatch ? makeAllVideos() : makeVideo();
   $('#vDown').onclick = () => vidFile && download(vidFile, vidFile.name);
   $('#vShare').onclick = async () => { try { await navigator.share({ files:[vidFile] }); } catch {} };
 
@@ -2855,6 +2897,7 @@ REGRAS DO FORMATO
         <button class="btn sm" data-a="photos" title="Escolher várias fotos: elas preenchem os cards em ordem">🖼 Fotos</button>
         <button class="btn sm" data-a="clrtxt" title="Apagar os textos de todos os cards">🧹 Apagar textos</button>
         <button class="btn sm" data-a="clrimg" title="Tirar as fotos de todos os cards">✕ Tirar fotos</button>
+        <button class="btn sm" data-a="video" title="Gravar o vídeo só deste carrossel">🎬 Vídeo</button>
         <button class="btn sm primary" data-a="save" title="Baixar só este carrossel">⬇ Baixar</button>
         <button class="btn sm" data-a="dup" title="Duplicar este carrossel">⧉</button>
         <button class="btn sm danger" data-a="del" title="Excluir este carrossel">🗑</button></div>
@@ -2905,6 +2948,7 @@ REGRAS DO FORMATO
     else if (act === 'addcard'){ activate(pi); cur = slides.length - 1; addSlide(); }
     else if (act === 'clrtxt'){ activate(pi); checkpoint(); slides.forEach(sl => sl.items = []); selected = null; buildStrip(); render(); toastAct(`Textos apagados em "${p.name}"`, 'Desfazer', undo); }
     else if (act === 'clrimg'){ activate(pi); checkpoint(); slides.forEach(sl => { sl.img = null; sl.blur = null; sl.panels?.forEach(q => q.img = null); }); buildStrip(); render(); toastAct(`Fotos tiradas de "${p.name}"`, 'Desfazer', undo); }
+    else if (act === 'video'){ activate(pi); openVideo(); }
     else if (act === 'save'){ activate(pi); $('#saveAllBtn').click(); }
     else if (act === 'dup'){
       syncProj(); const copy = { name:`${p.name} (cópia)`, format:p.format, cur:0, logo: p.logo ? { ...p.logo } : null, slides:p.slides.map(cloneSlide) };
@@ -2919,6 +2963,7 @@ REGRAS DO FORMATO
       updateProjLabel(); renderBoard();
     }
   });
+  $('#bdVideoAll').onclick = () => openVideo(true);
   $('#bdExportAll').onclick = async () => {
     syncProj(); if (editing) closeEditor(); await document.fonts.ready;
     toast('Gerando as imagens de todos os carrosséis…', 60000);

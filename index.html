@@ -218,6 +218,7 @@
 <section id="board">
   <div class="bd-bar"><b>▦ Painel de carrosséis</b><span class="sp"></span>
     <button class="btn sm" id="bdNew">＋ Novo carrossel</button>
+    <button class="btn sm" id="bdVideoAll" title="Grava um vídeo de cada carrossel (em tempo real, um depois do outro) e entrega em um ZIP">🎬 Vídeos de todos</button>
     <button class="btn sm primary" id="bdExportAll" title="Baixa todos os carrosséis em um ZIP, uma pasta para cada">⬇ Exportar todos</button>
     <button class="btn sm" id="bdClose">Voltar ao editor</button></div>
   <div id="bdRows"></div>
@@ -330,7 +331,7 @@
 
 <!-- Vídeo -->
 <div class="modal" id="videoModal"><div class="card">
-  <div class="card-h"><b>🎬 Exportar vídeo</b><button class="x" data-close>✕</button></div>
+  <div class="card-h"><b id="vTitle">🎬 Exportar vídeo</b><button class="x" data-close>✕</button></div>
   <div class="muted">Junta os stories em um único vídeo, com transição entre eles. A gravação acontece em <b>tempo real</b>: deixe esta aba aberta e na frente até terminar (se você trocar de aba, ela pausa e continua quando voltar).</div>
   <div class="vgrid">
     <div class="vopts">
@@ -421,7 +422,7 @@
     <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
     <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
     <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. Sem texto selecionado, <b>Delete</b> exclui o story selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto. Com texto selecionado: <b>setas</b> movem (com <b>Shift</b>, mais), <b>Shift+clique</b> seleciona vários, <b>Ctrl+D</b> duplica. Arraste as miniaturas para reordenar os stories. Exclusões têm botão <b>Desfazer</b>.</li>
-    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa tudo em um ZIP com uma pasta por carrossel. Clique num card para editar. <b>Logo</b>: cada carrossel tem a sua, carregada em Foto → Logo (ou no botão 🏷 da linha); ela aparece em todos os cards e dá para arrastar, mudar tamanho e opacidade.</li>
+    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa as imagens em um ZIP com uma pasta por carrossel, e <b>Vídeos de todos</b> grava um vídeo de cada carrossel (um depois do outro) em um ZIP. Cada linha também tem o seu <b>🎬 Vídeo</b>. Clique num card para editar. <b>Logo</b>: cada carrossel tem a sua, carregada em Foto → Logo (ou no botão 🏷 da linha); ela aparece em todos os cards e dá para arrastar, mudar tamanho e opacidade.</li>
     <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
   </ul>
 </div></div>

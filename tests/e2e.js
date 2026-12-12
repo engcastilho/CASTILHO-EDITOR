@@ -129,6 +129,15 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   ok(JSON.stringify(lg) === JSON.stringify([false, true, false]), 'a logo é só deste carrossel e fica guardada');
   await page.reload(); await page.waitForTimeout(1500);
   ok(await redAt(.08, .04), 'a logo volta depois de recarregar');
+  console.log('Vídeos em lote');
+  await page.click('#boardBtn'); await page.click('#bdVideoAll'); await page.waitForSelector('#videoModal.open');
+  await page.fill('#vHold', '1'); await page.selectOption('#vType', 'cut'); await page.selectOption('#vQ', '720');
+  ok((await page.textContent('#vTitle')).includes('todos os carrosséis'), 'o modal de vídeo entra no modo "todos"');
+  const [vdl] = await Promise.all([page.waitForEvent('download', { timeout:90000 }), page.click('#vGo')]);
+  ok(vdl.suggestedFilename() === 'videos-carrosseis.zip', 'sai um ZIP com os vídeos de todos os carrosséis');
+  ok((await page.textContent('#vStatus')).includes('3 vídeos'), 'um vídeo por carrossel');
+  await page.keyboard.press('Escape'); await page.click('.bd-row >> nth=0 >> [data-a=video]');
+  ok(await page.evaluate(() => document.querySelector('#vTitle').textContent === '🎬 Exportar vídeo'), 'o botão da linha abre o vídeo só daquele carrossel');
   ok(errs.length === 0, 'sem erros de JavaScript' + (errs.length ? ': ' + errs[0] : ''));
   await browser.close();
   console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
