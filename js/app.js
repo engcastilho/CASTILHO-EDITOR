@@ -2539,12 +2539,18 @@ REGRAS DO FORMATO
     return c;
   }
   const vList = () => $('#vScope').checked && picked.size ? slides.filter(s => picked.has(s)) : slides;
+  // duração total do vídeo (campo "1:10" ou "70"); vazio = a soma dos stories. Se passar do total dos stories, eles repetem do começo.
+  const parseDur = v => { v = String(v || '').trim().replace(',', '.'); if (!v) return 0; const m = v.split(':').map(Number); if (m.some(x => !isFinite(x) || x < 0)) return 0;
+    const sec = m.length === 1 ? m[0] : m.length === 2 ? m[0]*60 + m[1] : m[0]*3600 + m[1]*60 + m[2]; return clamp(sec, 0, 3600); };
+  const vSlots = (n, T, F, D) => D ? Math.max(1, Math.ceil(D / (T + F))) : n;
+  const vTotal = (n, T, F, D) => D || n*T + Math.max(0, n - 1)*F;
   const vParams = (cnt, A = audio) => {
+    const D = parseDur($('#vDur').value);
     const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
-    const fit = !!(A.buf && $('#aFit').checked), n = cnt ?? vList().length;
+    const fit = !!(A.buf && $('#aFit').checked && !D), n = cnt ?? vList().length;
     if (fit && n) T = Math.max(1, (aLen(A) - (n - 1)*F) / n);
-    return { type, T, F, q: +$('#vQ').value, fit };
+    return { type, T, F, q: +$('#vQ').value, fit, D };
   };
   let vBatch = false;
   // swap temporário de formato e logo (o desenho é síncrono, então só vale dentro de fn)
@@ -2553,7 +2559,7 @@ REGRAS DO FORMATO
     syncProj();
     const list = projects.filter(p => p.slides.length), mime = vidMime(list.some(p => audioOf(p).buf)), { type, F, q } = vParams(1), fit = !!($('#aFit').checked && list.some(p => audioOf(p).buf));
     let total = 0, cards = 0;
-    list.forEach(p => { const n = p.slides.length, { T } = vParams(n, audioOf(p)); total += n*T + (n - 1)*F; cards += n; });
+    list.forEach(p => { const n = p.slides.length, { T, D } = vParams(n, audioOf(p)); total += vTotal(n, T, F, D); cards += n; });
     $('#vFadeL').hidden = type === 'cut'; $('#vScopeL').hidden = true;
     $('#vHold').disabled = fit;
     const min = Math.floor(total / 60), sec = Math.round(total % 60);
@@ -2563,15 +2569,16 @@ REGRAS DO FORMATO
   }
   function updateVideoInfo(){
     readAudioInputs();
-    const hold = $('#vHold'), willFit = !!(audio.buf && $('#aFit').checked);
+    const hold = $('#vHold'), D0 = parseDur($('#vDur').value), willFit = !!(audio.buf && $('#aFit').checked && !D0);
+    $('#aFit').disabled = !!D0;
     if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
     if (!willFit && hold.disabled && hold.dataset.prev) hold.value = hold.dataset.prev;  // e devolve ao desligar
     if (vBatch){
       if (audio.buf){ $('#aSel').textContent = `Trecho: ${fmtTime(aStartVal())} → ${fmtTime(aEndVal())} · ${Math.round(aLen())} s`; drawWave(); }
       updateBatchInfo(); return;
     }
-    const n = vList().length, { type, T, F, q, fit } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
-    const total = n*T + Math.max(0, n-1)*F;
+    const n = vList().length, { type, T, F, q, fit, D } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
+    const total = vTotal(n, T, F, D), slots = vSlots(n, T, F, D);
     $('#vFadeL').hidden = type === 'cut';
     $('#vScopeL').hidden = !(pickMode && picked.size);
     if (fit) hold.value = Math.round(T*10)/10;
@@ -2583,7 +2590,7 @@ REGRAS DO FORMATO
       $('#aSel').textContent = `Trecho: ${fmtTime(aStartVal())} → ${fmtTime(aEndVal())} · ${Math.round(left)} s`; drawWave();
     }
     $('#vInfo').innerHTML = !mime ? '⚠️ Este navegador não consegue gravar vídeo. Use o Chrome, Edge ou Safari atualizados.'
-      : `${n} ${n > 1 ? 'stories' : 'story'} · duração ≈ <b>${Math.round(total)} s</b>${fit ? ` (${(Math.round(T*10)/10).toString().replace('.', ',')} s por story)` : ''} · ${VW}×${VH} · ${mime.includes('mp4') ? '<b>MP4</b>' : '<b>WebM</b> (⚠️ o Instagram pode não aceitar WebM — use o Chrome/Edge atualizado para gerar MP4)'}${aInfo}`;
+      : `${n} ${n > 1 ? 'stories' : 'story'} · duração ≈ <b>${fmtTime(total)}</b>${slots > n ? ` (os stories repetem do começo: ${slots} no total)` : ''}${fit ? ` (${(Math.round(T*10)/10).toString().replace('.', ',')} s por story)` : ''} · ${VW}×${VH} · ${mime.includes('mp4') ? '<b>MP4</b>' : '<b>WebM</b> (⚠️ o Instagram pode não aceitar WebM — use o Chrome/Edge atualizado para gerar MP4)'}${aInfo}`;
     $('#vGo').disabled = !mime || !n;
   }
   function openVideo(batch){
@@ -2607,14 +2614,14 @@ REGRAS DO FORMATO
       if (list[0]) vidCanvas.getContext('2d').drawImage(slideFrame(list[0], VW, VH), 0, 0);
     });
   }
-  ['#vHold','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
+  ['#vHold','#vDur','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
   $('#videoBtn').onclick = () => openVideo();
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
   async function makeVideo(opts = {}){
     const prev = !!opts.preview;   // prévia: só toca na tela (com o som), sem gravar nem baixar
     const A = opts.audio || audio, mime = prev ? 'preview' : vidMime(!!A.buf), list = opts.list || vList(); if (!mime || !list.length) return null;
-    const { type, T, F, q: q0 } = vParams(list.length, A), q = prev ? 540 : q0, n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
+    const { type, T, F, q: q0, D } = vParams(list.length, A), q = prev ? 540 : q0, n = list.length, total = vTotal(n, T, F, D), slots = vSlots(n, T, F, D), pre = opts.prefix || '';
     $('#vGo').hidden = $('#vPrev').hidden = true; $('#vCancel').hidden = false; $('#vCancel').textContent = prev ? '⏹ Parar prévia' : 'Cancelar'; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vStatus').textContent = pre + 'Preparando os stories…';
     await document.fonts.ready;
@@ -2622,15 +2629,15 @@ REGRAS DO FORMATO
     vidCanvas.width = VW; vidCanvas.height = VH;
     const x = vidCanvas.getContext('2d');
     const paintAt = t => {
-      const seg = T + F, i = Math.min(Math.floor(t / seg), n - 1), pos = t - i*seg;
+      const seg = T + F, i = Math.min(Math.floor(t / seg), slots - 1), pos = t - i*seg, fa = frames[i % n], fb = frames[(i + 1) % n];
       x.globalAlpha = 1;
-      if (i === n - 1 || pos < T || !F){ x.drawImage(frames[i], 0, 0); return i; }
+      if (i === slots - 1 || pos < T || !F){ x.drawImage(fa, 0, 0); return i % n; }
       const a = (pos - T) / F, e = a*a*(3 - 2*a);          // suavizado
       if (type === 'black'){
         x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
-        x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? frames[i] : frames[i+1], 0, 0);
-      } else { x.drawImage(frames[i], 0, 0); x.globalAlpha = e; x.drawImage(frames[i+1], 0, 0); }
-      x.globalAlpha = 1; return i;
+        x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? fa : fb, 0, 0);
+      } else { x.drawImage(fa, 0, 0); x.globalAlpha = e; x.drawImage(fb, 0, 0); }
+      x.globalAlpha = 1; return i % n;
     };
     paintAt(0);
     stopAudioPreview();

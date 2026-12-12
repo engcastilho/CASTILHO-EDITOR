@@ -194,6 +194,15 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   await page.click('#aCopyAll'); await page.selectOption('#aFor', third);
   ok((await selTxt()) === t1, '"Usar esta música em todos" copia música e trecho');
   await page.keyboard.press('Escape');
+  console.log('Duração total com loop');
+  await page.keyboard.press('Escape'); if (!(await page.isVisible('#bdVideoAll'))) await page.click('#boardBtn');
+  await page.click('.bd-row >> nth=0 >> [data-a=video]'); await page.waitForSelector('#videoModal.open');
+  await page.selectOption('#vType', 'cut'); await page.fill('#vHold', '1'); await page.fill('#vDur', '1:10');
+  const vi = await page.textContent('#vInfo');
+  ok(vi.includes('1:10') && vi.includes('repetem'), 'duração 1:10 aparece e os stories repetem em loop');
+  await page.fill('#vDur', ''); 
+  ok(!(await page.textContent('#vInfo')).includes('repetem'), 'vazio volta ao automático');
+  await page.keyboard.press('Escape');
   console.log('Prévia e Espaço');
   if (!(await page.isVisible('#bdVideoAll'))) await page.click('#boardBtn');
   await page.click('#bdVideoAll'); await page.waitForSelector('#videoModal.open');
