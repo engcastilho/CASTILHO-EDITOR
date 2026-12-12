@@ -684,6 +684,7 @@
 
   // ================= miniaturas / sequência =================
   function buildStrip(){
+    renderBoardSoon();
     strip.innerHTML = '';
     slides.forEach((sl, i) => {
       const b = document.createElement('button');
@@ -1233,6 +1234,7 @@
       return;
     }
     if ($('.modal.open')){ if (e.key === 'Escape') closeModals(); return; }
+    if (boardOn()){ if (e.key === 'Escape' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeBoard(); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -2627,7 +2629,7 @@ REGRAS DO FORMATO
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
   async function deliver(files, zipName){
-    if (coarse && navigator.canShare?.({ files })){
+    if (coarse && !files.some(f => f.name.includes('/')) && navigator.canShare?.({ files })){
       try { await navigator.share({ files }); return; } catch (err) { if (err.name === 'AbortError') return; }
     }
     if (files.length === 1){ download(files[0], files[0].name); toast(`Imagem salva: ${files[0].name} · ${lastOutDims} px`); }
@@ -2648,12 +2650,9 @@ REGRAS DO FORMATO
     $('#exNameLbl').hidden = n < 2;
     $$('#exGrid figure').forEach((fg, i) => fg.classList.toggle('off', !exOn.has(i)));
   }
-  $('#saveAllBtn').onclick = async () => {
-    if (editing) closeEditor(); await document.fonts.ready;
-    toast('Gerando as imagens…');
-    const files = [];
-    for (let i = 0; i < slides.length; i++){ const b = await slideBlob(slides[i]); files.push(new File([b], outName(i), { type:b.type })); }
-    exFiles = files; exOn = new Set(files.keys()); freeEx();
+  let exDef = 'stories';
+  function showExport(files, defName){
+    exFiles = files; exOn = new Set(files.keys()); freeEx(); exDef = defName;
     const grid = $('#exGrid'); grid.innerHTML = '';
     files.forEach((f, i) => {
       const u = URL.createObjectURL(f); exUrls.push(u);
@@ -2662,17 +2661,24 @@ REGRAS DO FORMATO
       fg.onclick = () => { exOn.has(i) ? exOn.delete(i) : exOn.add(i); exRefresh(); };
       fg.append(im, ck, cp); grid.appendChild(fg);
     });
-    $('#exName').value = zipBase();
+    $('#exName').value = defName;
     exRefresh(); openModal('#exportModal');
+  }
+  $('#saveAllBtn').onclick = async () => {
+    if (editing) closeEditor(); await document.fonts.ready;
+    toast('Gerando as imagens…');
+    const files = [];
+    for (let i = 0; i < slides.length; i++){ const b = await slideBlob(slides[i]); files.push(new File([b], outName(i), { type:b.type })); }
+    syncProj(); showExport(files, projects.length > 1 ? slugOf(projects[active].name) : zipBase());
   };
   $('#exGo').onclick = () => {
     const f = exFiles.filter((_, i) => exOn.has(i)); if (!f.length) return;
-    const nm = $('#exName').value.trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '-') || zipBase();
+    const nm = $('#exName').value.trim().replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '-') || exDef;
     closeModals(); deliver(f, nm);
   };
   $('#exportModal').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.hasAttribute('data-close')) setTimeout(freeEx, 0); });
   $('#newBtn').onclick = () => {
-    if (!confirm('Começar um projeto novo? Os stories atuais serão apagados (dá para desfazer com Ctrl+Z).')) return;
+    if (!confirm('Limpar este carrossel e começar do zero? Os stories atuais serão apagados (dá para desfazer com Ctrl+Z).')) return;
     if (editing) closeEditor();
     slides = [newSlide()]; cur = 0; selected = null; exitPick(); buildStrip(); fit();
   };
@@ -2697,20 +2703,34 @@ REGRAS DO FORMATO
     }
     return ok;
   }
+  // ----- vários carrosséis: projects[active] é espelhado por slides/format/cur (o editor trabalha sempre no ativo) -----
+  let projects = [], active = 0;
+  const projName = n => `Carrossel ${n}`;
+  const newProject = (name, fmt = 'story', sls = null) => ({ name, format:fmt, cur:0, slides: sls || [newSlide()] });
+  function syncProj(){ const p = projects[active]; if (p){ p.slides = slides; p.format = format; p.cur = cur; } }
+  const slideOut = (s, ref) => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items,
+    img:ref(s.img), ph:s.ph, blurBg:s.blurBg, panels: s.panels?.map(q => ({ img:ref(q.img), x:q.x, y:q.y, s:q.s })) });
+  function slideIn(s){
+    const sl = Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) });
+    if (s.ph) sl.ph = { ...defPh(), ...s.ph };
+    if (typeof s.blurBg === 'boolean') sl.blurBg = s.blurBg;
+    if (sl.panels && s.panels) sl.panels.forEach((q, i) => { const o = s.panels[i]; if (o){ q.x = o.x || 0; q.y = o.y || 0; q.s = o.s || 1; } });
+    return sl;
+  }
   let saveT, saveSeq = 0, imgsLoading = false;   // enquanto as fotos antigas voltam, não regrava (senão apagaria o que ainda não carregou)
   function scheduleSave(){
     clearTimeout(saveT);
     saveT = setTimeout(async () => {
       if (imgsLoading){ scheduleSave(); return; }
+      syncProj();
       const seq = ++saveSeq, imgs = new Set();
-      slides.forEach(sl => { if (sl.img) imgs.add(sl.img); (sl.panels || []).forEach(q => q.img && imgs.add(q.img)); });
+      projects.forEach(pr => pr.slides.forEach(sl => { if (sl.img) imgs.add(sl.img); (sl.panels || []).forEach(q => q.img && imgs.add(q.img)); }));
       let ok = new Set(); try { ok = await persistImgs([...imgs]); } catch {}
       if (seq !== saveSeq) return;   // veio uma alteração mais nova enquanto salvava
       const ref = im => im && ok.has(im._pid) ? im._pid : null;
-      try { localStorage.setItem(STORE, JSON.stringify({ format, cur, lastStyle,
-        slides: slides.map(s => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items,
-          img:ref(s.img), ph:s.ph, blurBg:s.blurBg, panels: s.panels?.map(q => ({ img:ref(q.img), x:q.x, y:q.y, s:q.s })) })) })); } catch {}
-      // limpa do IndexedDB as fotos que não estão mais no projeto
+      try { localStorage.setItem(STORE, JSON.stringify({ v:3, active, lastStyle,
+        projects: projects.map(pr => ({ name:pr.name, format:pr.format, cur:pr.cur, slides: pr.slides.map(sl => slideOut(sl, ref)) })) })); } catch {}
+      // limpa do IndexedDB as fotos que não estão mais em nenhum carrossel
       IDB.keys().then(ks => ks.filter(k => !ok.has(k)).forEach(k => { storedPids.delete(k); IDB.del(k).catch(() => {}); })).catch(() => {});
     }, 500);
   }
@@ -2718,30 +2738,26 @@ REGRAS DO FORMATO
   function restore(){
     try {
       const d = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (!d?.slides?.length) return false;
-      format = (FORMATS[d.format] || d.format === 'original') ? d.format : 'story';
-      slides = d.slides.map(s => {
-        const sl = Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) });
-        if (s.ph) sl.ph = { ...defPh(), ...s.ph };
-        if (typeof s.blurBg === 'boolean') sl.blurBg = s.blurBg;
-        if (sl.panels && s.panels) sl.panels.forEach((q, i) => { const o = s.panels[i]; if (o){ q.x = o.x || 0; q.y = o.y || 0; q.s = o.s || 1; } });
-        return sl;
-      });
-      cur = clamp(d.cur || 0, 0, slides.length - 1);
+      // formato antigo (um carrossel só) vira o carrossel 1
+      const raw = (d?.projects?.length ? d.projects : d?.slides?.length ? [{ name:projName(1), format:d.format, cur:d.cur, slides:d.slides }] : []).filter(pr => pr.slides?.length);
+      if (!raw.length) return false;
+      projects = raw.map((pr, i) => ({ name: pr.name || projName(i + 1), format: (FORMATS[pr.format] || pr.format === 'original') ? pr.format : 'story', cur: pr.cur || 0, slides: pr.slides.map(slideIn) }));
+      active = clamp(d.active || 0, 0, projects.length - 1);
+      const a = projects[active]; slides = a.slides; format = a.format; cur = clamp(a.cur, 0, slides.length - 1);
       if (d.lastStyle) lastStyle = { ...lastStyle, ...d.lastStyle };
-      savedData = d;
-      return slides.some(s => s.items.length) || d.slides.some(s => s.img || s.panels?.some(q => q.img));
+      savedData = raw;
+      return projects.some(pr => pr.slides.some(sl => sl.items.length)) || raw.some(pr => pr.slides.some(sl => sl.img || sl.panels?.some(q => q.img)));
     } catch { return false; }
   }
   // recoloca as fotos guardadas (assíncrono: o editor já abre com os textos)
   async function restoreImages(){
     const d = savedData; if (!d) return 0;
-    imgsLoading = true; const orig = slides.slice();
+    imgsLoading = true; const orig = projects.map(pr => pr.slides.slice());
     let n = 0;
     const load = async id => { try { const b = await IDB.get(id); if (!b) return null; const im = await readImage(b); im._pid = id; storedPids.add(id); n++; return im; } catch { return null; } };
     try {
-      for (let i = 0; i < orig.length; i++){
-        const o = d.slides[i], sl = orig[i]; if (!o) continue;
+      for (let pi = 0; pi < orig.length; pi++) for (let i = 0; i < orig[pi].length; i++){
+        const o = d[pi]?.slides[i], sl = orig[pi][i]; if (!o) continue;
         if (o.img){ const im = await load(o.img); if (im) sl.img = im; }
         if (sl.panels && o.panels) for (let k = 0; k < sl.panels.length; k++) if (o.panels[k]?.img){ const im = await load(o.panels[k].img); if (im) sl.panels[k].img = im; }
       }
@@ -2750,8 +2766,128 @@ REGRAS DO FORMATO
     return n;
   }
 
+  // ================= painel de carrosséis =================
+  const slugOf = n => (n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'carrossel';
+  const boardOn = () => document.body.classList.contains('board-on');
+  function updateProjLabel(){ $('#boardBtn').innerHTML = '▦ <span class="sbl">Carrosséis</span>' + (projects.length > 1 ? ` <small>${active + 1}/${projects.length}</small>` : ''); }
+  function loadProject(p){
+    if (editing) closeEditor();
+    slides = p.slides; format = p.format; cur = clamp(p.cur || 0, 0, slides.length - 1);
+    selected = null; multi.clear(); exitPick(); hist.length = 0; hIdx = -1;
+    $('#format').value = format; buildStrip(); fit(); commit(); updateUndoUI(); updateProjLabel();
+  }
+  function activate(i){ syncProj(); if (i === active || !projects[i]) return; active = i; loadProject(projects[i]); }
+  const cloneSlide = sl => Object.assign(newSlide(sl.bg), { img:sl.img, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items:JSON.parse(JSON.stringify(sl.items)) });
+  function drawThumbIn(p, i, cv, th){
+    const sl = p.slides[i], sf = format; format = p.format;
+    try {
+      const [w, h] = dimsOf(sl), dpr = window.devicePixelRatio || 1, tw = Math.round(th * w / h);
+      cv.style.width = tw + 'px'; cv.style.height = th + 'px'; cv.width = Math.round(tw * dpr); cv.height = Math.round(th * dpr);
+      const c = cv.getContext('2d');
+      withDims(sl, () => { c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); drawScene(c, sl, cv.width / W, false); });
+    } finally { format = sf; }
+  }
+  const rowsEl = $('#bdRows');
+  let boardT; function renderBoardSoon(){ if (!boardOn()) return; clearTimeout(boardT); boardT = setTimeout(renderBoard, 30); }
+  function renderBoard(){
+    if (!boardOn()) return;
+    syncProj();
+    const lefts = [...rowsEl.querySelectorAll('.bd-strip')].map(e => e.scrollLeft), top = rowsEl.scrollTop;
+    rowsEl.innerHTML = '';
+    const fmtOpts = $('#format').innerHTML;
+    projects.forEach((p, pi) => {
+      const row = document.createElement('section'); row.className = 'bd-row' + (pi === active ? ' on' : ''); row.dataset.pi = pi;
+      row.innerHTML = `<div class="bd-head">
+        <input class="bd-name" maxlength="40" aria-label="Nome do carrossel" spellcheck="false">
+        <select class="btn sm bd-fmt" title="Formato deste carrossel">${fmtOpts}</select>
+        <span class="bd-count"></span><span class="sp"></span>
+        <button class="btn sm" data-a="prompt" title="Colar o roteiro (prompt) deste carrossel">📝 Colar prompt</button>
+        <button class="btn sm" data-a="style" title="Aplicar um estilo em todos os cards deste carrossel">🎨 Estilo</button>
+        <button class="btn sm" data-a="photos" title="Escolher várias fotos: elas preenchem os cards em ordem">🖼 Fotos</button>
+        <button class="btn sm" data-a="clrtxt" title="Apagar os textos de todos os cards">🧹 Apagar textos</button>
+        <button class="btn sm" data-a="clrimg" title="Tirar as fotos de todos os cards">✕ Tirar fotos</button>
+        <button class="btn sm primary" data-a="save" title="Baixar só este carrossel">⬇ Baixar</button>
+        <button class="btn sm" data-a="dup" title="Duplicar este carrossel">⧉</button>
+        <button class="btn sm danger" data-a="del" title="Excluir este carrossel">🗑</button></div>
+        <div class="bd-strip"></div>`;
+      row.querySelector('.bd-name').value = p.name; row.querySelector('.bd-fmt').value = p.format;
+      row.querySelector('.bd-count').textContent = `${p.slides.length} ${p.slides.length === 1 ? 'card' : 'cards'}`;
+      const strip = row.querySelector('.bd-strip');
+      p.slides.forEach((sl, si) => {
+        const b = document.createElement('button'); b.className = 'bd-card' + (pi === active && si === cur ? ' cur' : '') + (sl.note && !sl.img ? ' needs' : ''); b.dataset.si = si;
+        b.title = `Card ${si + 1} — clique para editar` + (sl.note ? `\n💡 ${sl.note}` : '');
+        const cv = document.createElement('canvas'), n = document.createElement('span'); n.textContent = si + 1; b.append(cv, n); strip.appendChild(b);
+        drawThumbIn(p, si, cv, 120);
+      });
+      const add = document.createElement('button'); add.className = 'bd-add'; add.dataset.a = 'addcard'; add.textContent = '+'; add.title = 'Novo card neste carrossel'; strip.appendChild(add);
+      rowsEl.appendChild(row);
+      if (lefts[pi]) strip.scrollLeft = lefts[pi];
+    });
+    rowsEl.scrollTop = top; scheduleSave();
+  }
+  function openBoard(){ if (editing) closeEditor(); exitPick(); selected = null; syncProj(); document.body.classList.add('board-on'); renderBoard(); }
+  function closeBoard(){ document.body.classList.remove('board-on'); fit(); }
+  $('#boardBtn').onclick = () => boardOn() ? closeBoard() : openBoard();
+  $('#bdClose').onclick = closeBoard;
+  $('#bdNew').onclick = () => {
+    syncProj(); let n = projects.length + 1; while (projects.some(p => p.name === projName(n))) n++;
+    projects.push(newProject(projName(n), format)); activate(projects.length - 1); renderBoard();
+    rowsEl.scrollTop = rowsEl.scrollHeight;
+  };
+  rowsEl.addEventListener('input', e => {
+    if (!e.target.classList.contains('bd-name')) return;
+    const p = projects[+e.target.closest('.bd-row').dataset.pi]; if (p){ p.name = e.target.value; scheduleSave(); }
+  });
+  rowsEl.addEventListener('change', e => {
+    if (!e.target.classList.contains('bd-fmt')) return;
+    const pi = +e.target.closest('.bd-row').dataset.pi, v = e.target.value;
+    activate(pi); $('#format').value = v; $('#format').dispatchEvent(new Event('change'));
+  });
+  rowsEl.addEventListener('click', e => {
+    const row = e.target.closest('.bd-row'); if (!row) return;
+    const pi = +row.dataset.pi, card = e.target.closest('.bd-card'), act = e.target.closest('[data-a]')?.dataset.a;
+    if (card){ activate(pi); go(+card.dataset.si); closeBoard(); return; }
+    if (!act) return;
+    const p = projects[pi];
+    if (act === 'prompt'){ activate(pi); openScript(); }
+    else if (act === 'style'){ activate(pi); openStyles(); }
+    else if (act === 'photos'){ activate(pi); cur = 0; $('#photosBtn').click(); }
+    else if (act === 'addcard'){ activate(pi); cur = slides.length - 1; addSlide(); }
+    else if (act === 'clrtxt'){ activate(pi); checkpoint(); slides.forEach(sl => sl.items = []); selected = null; buildStrip(); render(); toastAct(`Textos apagados em "${p.name}"`, 'Desfazer', undo); }
+    else if (act === 'clrimg'){ activate(pi); checkpoint(); slides.forEach(sl => { sl.img = null; sl.blur = null; sl.panels?.forEach(q => q.img = null); }); buildStrip(); render(); toastAct(`Fotos tiradas de "${p.name}"`, 'Desfazer', undo); }
+    else if (act === 'save'){ activate(pi); $('#saveAllBtn').click(); }
+    else if (act === 'dup'){
+      syncProj(); const copy = { name:`${p.name} (cópia)`, format:p.format, cur:0, slides:p.slides.map(cloneSlide) };
+      projects.splice(pi + 1, 0, copy); if (pi < active) active++; renderBoard(); toast('Carrossel duplicado');
+    }
+    else if (act === 'del'){
+      if (!confirm(`Excluir o carrossel "${p.name}" com ${p.slides.length} ${p.slides.length === 1 ? 'card' : 'cards'}? Isso não dá para desfazer.`)) return;
+      syncProj(); const was = pi === active;
+      projects.splice(pi, 1); if (!projects.length) projects.push(newProject(projName(1)));
+      if (pi < active) active--;
+      if (was){ active = Math.min(pi, projects.length - 1); loadProject(projects[active]); }
+      updateProjLabel(); renderBoard();
+    }
+  });
+  $('#bdExportAll').onclick = async () => {
+    syncProj(); if (editing) closeEditor(); await document.fonts.ready;
+    toast('Gerando as imagens de todos os carrosséis…', 60000);
+    const files = [], used = new Set();
+    for (const p of projects){
+      let base = slugOf(p.name), k = 2; const b0 = base; while (used.has(base)) base = `${b0}-${k++}`; used.add(base);
+      for (let i = 0; i < p.slides.length; i++){
+        let pr, nm; const sf = format; format = p.format;   // o desenho é síncrono: o formato do carrossel só vale durante ele
+        try { pr = slideBlob(p.slides[i]); nm = outName(i); } finally { format = sf; }
+        const blob = await pr; files.push(new File([blob], `${base}/${nm}`, { type:blob.type }));
+      }
+    }
+    $('#toast').classList.remove('show'); showExport(files, 'carrosseis');
+  };
+
   // ================= início =================
   const restored = restore();
+  if (!projects.length){ projects = [newProject(projName(1), format, slides)]; active = 0; }
+  updateProjLabel();
   $('#format').value = format;
   $('#tapHint').textContent = coarse ? 'Toque para escrever' : 'Clique para escrever';
   addEventListener('resize', fit);

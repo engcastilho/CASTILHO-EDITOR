@@ -335,3 +335,29 @@
     header { padding-top:calc(4px + env(safe-area-inset-top)); padding-bottom:4px; }
     #trash { bottom:calc(110px + env(safe-area-inset-bottom)); }
   }
+
+  /* painel de carrosséis */
+  #board { flex:1; min-width:0; display:none; flex-direction:column; background:var(--bg); }
+  body.board-on #board { display:flex; }
+  body.board-on #wrap, body.board-on #strip, body.board-on #pickbar, body.board-on #mbar, body.board-on #selbar, body.board-on #trash { display:none !important; }
+  .bd-bar { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  .bd-bar .sp, .bd-head .sp { flex:1; }
+  #bdRows { flex:1; min-height:0; overflow-y:auto; padding:12px 14px 48px; display:flex; flex-direction:column; gap:14px; }
+  .bd-row { border:1px solid var(--line); border-radius:14px; background:#111118; padding:10px; }
+  .bd-row.on { border-color:#ee2a7b; }
+  .bd-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .bd-name { background:#0e0e14; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:6px 9px; font-weight:700; font-size:14px; width:min(210px,100%); user-select:text; }
+  .bd-count { color:var(--muted); font-size:12px; }
+  .bd-strip { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; }
+  .bd-card { position:relative; flex:0 0 auto; border:2px solid transparent; border-radius:8px; padding:0; background:none; line-height:0; }
+  .bd-card canvas { border-radius:6px; display:block; }
+  .bd-card:hover { border-color:#ee2a7b88; }
+  .bd-card.cur { border-color:#ee2a7b; }
+  .bd-card span { position:absolute; left:4px; top:4px; background:rgba(0,0,0,.65); font-size:11px; line-height:1; padding:2px 5px; border-radius:4px; }
+  .bd-card.needs::after { content:'📷'; position:absolute; right:4px; bottom:4px; font-size:12px; line-height:1; }
+  .bd-add { flex:0 0 auto; width:48px; min-height:80px; border:2px dashed var(--line); border-radius:8px; background:none; font-size:24px; color:var(--muted); }
+  .bd-add:hover { border-color:#ee2a7b; color:var(--txt); }
+  #boardBtn small { color:var(--muted); }
+  .bd-head { gap:5px; }
+  .bd-head .btn { padding:5px 8px; font-size:12.5px; }
+  .bd-head .bd-name { font-size:13.5px; padding:5px 8px; width:min(170px,100%); }

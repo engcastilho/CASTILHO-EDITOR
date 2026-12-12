@@ -27,6 +27,7 @@
     <button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)">↶</button>
     <button class="btn" id="redoBtn" title="Refazer (Ctrl+Y)">↷</button>
   </div>
+  <button class="btn" id="boardBtn" title="Ver e criar vários carrosséis">▦ Carrosséis</button>
   <button class="btn desk-only" id="scriptBtn" title="Colar um roteiro pronto e criar os stories automaticamente">📝 Colar roteiro</button>
   <button class="btn desk-only" id="styleBtn" title="Aplicar um estilo automático aos stories">🎨 Estilos</button>
   <button class="btn desk-only" id="manualBtn">📖 Manual / prompt IA</button>
@@ -195,6 +196,13 @@
   <div id="tapHint"></div>
   <button id="note" title="Clique para carregar a foto deste story"></button>
 </main>
+<section id="board">
+  <div class="bd-bar"><b>▦ Painel de carrosséis</b><span class="sp"></span>
+    <button class="btn sm" id="bdNew">＋ Novo carrossel</button>
+    <button class="btn sm primary" id="bdExportAll" title="Baixa todos os carrosséis em um ZIP, uma pasta para cada">⬇ Exportar todos</button>
+    <button class="btn sm" id="bdClose">Voltar ao editor</button></div>
+  <div id="bdRows"></div>
+</section>
 </div>
 <div class="bar" id="pickbar" hidden>
   <span id="pickCount"></span>
@@ -394,6 +402,7 @@
     <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
     <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
     <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. Sem texto selecionado, <b>Delete</b> exclui o story selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto. Com texto selecionado: <b>setas</b> movem (com <b>Shift</b>, mais), <b>Shift+clique</b> seleciona vários, <b>Ctrl+D</b> duplica. Arraste as miniaturas para reordenar os stories. Exclusões têm botão <b>Desfazer</b>.</li>
+    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa tudo em um ZIP com uma pasta por carrossel. Clique num card para editar.</li>
     <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
   </ul>
 </div></div>
