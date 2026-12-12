@@ -16,6 +16,7 @@
     italico:  { label:'Itálico',  family:'"Source Serif 4", Georgia, "Times New Roman", serif', weight:400, style:'italic', upper:false, spacing:0, lh:1.25 },
     assinatura:{ label:'Assinatura', family:'Courgette, "Brush Script MT", cursive', weight:400, upper:false, spacing:0, lh:1.3 },
     legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
+    tech:     { label:'Tech',     family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.006, lh:1.16 },
     jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
   };
   const fontStr = (f, fs, w) => `${f.style || 'normal'} ${w || f.weight} ${fs}px ${f.family}`;
@@ -74,11 +75,15 @@
                   hint:'post 3:4 com duas fotos empilhadas e uma legenda embaixo de cada uma, como a fala de um vídeo dividida em duas partes',
                   alias:['duasfotos','2fotos','duo','legenda','podcast','corte'],
                   title:{ font:'legenda', color:'#ffffff', size:.04 }, body:{ font:'legenda', color:'#ffffff', size:.04 } },
+    capa:       { name:'Capa tech (destaque roxo)', cover:true, accent:'#9b6bff', place:'center', gap:.022, long:true,
+                  hint:'carrossel em fundo preto: o card 1 é a capa (foto com degradê, título grande e subtítulo, tudo à esquerda) e os outros trazem parágrafos curtos, com trechos em roxo',
+                  alias:['capatech','roxo','destaqueroxo','capaetexto','tech','capaeparagrafos'],
+                  title:{ font:'tech', color:'#ffffff', align:'left', size:.064 }, body:{ font:'tech', color:'#ffffff', align:'left', size:.036 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
 
-  const isFeedTpl = k => !!(TEMPLATES[k]?.card || TEMPLATES[k]?.sign || TEMPLATES[k]?.trio);   // modelos pensados para o feed
+  const isFeedTpl = k => !!(TEMPLATES[k]?.card || TEMPLATES[k]?.sign || TEMPLATES[k]?.trio || TEMPLATES[k]?.cover);   // modelos pensados para o feed
   const tplFormat = k => TEMPLATES[k]?.trio ? 'retrato' : isFeedTpl(k) ? 'feed' : 'story';
 
   // ================= estado =================
@@ -322,6 +327,11 @@
       c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, 0, W, H);
     }
     drawPhoto(c, sl);
+    if (sl.fade && !sl.card && sl.look !== 'trio'){   // capa: escurece a parte de baixo da foto para o título aparecer
+      const g = c.createLinearGradient(0, H*.38, 0, H);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.6, 'rgba(0,0,0,.72)'); g.addColorStop(1, 'rgba(0,0,0,.94)');
+      c.fillStyle = g; c.fillRect(0, H*.38, W, H*.62);
+    }
   }
   // ================= modelo "Post" (cartão com foto de perfil, nome e @) =================
   const POST_THEMES = { light:{ bg:'#ffffff', text:'#0f1419', sub:'#536471', line:'#cfd9de', ph:'#eff3f4' },
@@ -1589,7 +1599,9 @@
     if (T.trio) return applyTrio(sl, T);
     if (sl.card){ sl.card = false; if (sl.bg === POST_THEMES.light.bg || sl.bg === REV.light.bg) sl.bg = '#000000'; }   // saindo do modo cartão
     if (isTrio(sl)){ const p0 = sl.panels?.find(q => q.img); if (!sl.img && p0) setPhoto(sl, p0.img); }      // saindo das fotos empilhadas: a 1ª vira a foto
-    delete sl.look;
+    const isCover = !!T.cover && (sl.look === 'capa' || !!sl.img);   // capa: story com foto (ou marcado como capa); os demais são páginas de texto
+    delete sl.look; sl.fade = false;
+    if (isCover){ sl.look = 'capa'; sl.fade = true; }
     // modelo com @ embaixo da frase ("Destaque"): fundo branco (ou preto no tema escuro) quando não há foto
     const wasSign = sl.sign; sl.sign = !!T.sign;
     if (T.sign && !wasSign && !sl.img) sl.bg = cardThemeDark ? '#000000' : '#ffffff';
@@ -1600,13 +1612,18 @@
       Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
                           align:st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
+      if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
       if (!it.bg && !it.color2){   // contraste com o fundo do story
         const l = lum(hexToRgb(it.color));
         if (l > .6 && bgL > .6) it.color = '#000000'; else if (l < .35 && bgL < .35) it.color = '#ffffff';
       }
       if (it.src) applyOpts(it, it.src);
     });
-    stack(sl, T.place, T.gap);
+    stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
+    if (T.cover) withDims(sl, () => {   // todos os blocos começam na mesma margem esquerda
+      const m = isCover ? .1 : .115;
+      sl.items.forEach(it => { const L = layout(ctx, it); it.x = (m * W + L.colW / 2 + L.padX) / W; });
+    });
   }
   // modelo cartão ("Post"): fundo claro/escuro, texto chapado à esquerda, perfil no topo; o tamanho diminui se o texto não couber
   function applyCard(sl, T){
@@ -1665,6 +1682,7 @@
       if (T.card){ sl.cardImg = i === 0 || !!st.imagem; if (!st.fundo && !defaults.fundo) sl.bg = ((T.look === 'revista' ? REV : POST_THEMES)[cardThemeDark ? 'dark' : 'light']).bg; sl.card = true; if (T.look) sl.look = T.look; }
       if (T.trio) Object.assign(sl, { look:'trio', np:T.np || 3, fade:!!T.fade, panels:emptyPanels(T.np || 3) });
       if (T.sign){ if (!st.fundo && !defaults.fundo) sl.bg = cardThemeDark ? '#000000' : '#ffffff'; sl.sign = true; }
+      if (T.cover && i === 0) sl.look = 'capa';   // o primeiro card é a capa
       // revista (cards de dentro): um bloco "subtítulo + explicação na linha de baixo" vira dois textos
       const pieces = [];
       st.texts.forEach((t, k) => {
@@ -1904,6 +1922,31 @@ Só três prioridades por dia. O resto é bônus.
 3. BLOQUEIE HORÁRIOS
 
 Tarefa sem horário vira tarefa esquecida.` },
+    { name:'Capa e texto com destaque roxo', tpl:'capa', text:
+`[modelo: capa tech]
+
+# Card 1
+[imagem: homem de camiseta preta segurando um cubo de luz azul, painéis holográficos ao fundo]
+A Inteligência *Artificial* vai deixar *muita gente* mais burra.
+
+E o mais curioso é que essa gente vai acreditar *que ficou inteligente...*
+
+# Card 2
+Sim.
+
+A IA vai emburrecer *muita gente.*
+
+Especialmente quem já tinha preguiça de pensar.
+
+O sujeito não lê.
+
+Não estuda.
+
+Não questiona.
+
+Agora ele tem o ChatGPT.
+
+E descobriu uma maneira *extraordinária* de continuar ignorante sem parecer ignorante.` },
     { name:'Síntese de palestra', tpl:'revista', text:
 `[modelo: revista]
 
@@ -2054,6 +2097,9 @@ Manda pra quem precisa ver isso` },
       if (T.sign){   // Destaque: fundo liso, uma frase com o trecho colorido e o @ embaixo
         const mk = takeMarks('Devagar também é *caminho.*');
         sl.items = [{ ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, c:T.accent })) }];
+      } else if (T.cover){   // capa tech: foto + título com trecho roxo + subtítulo
+        sl.img = sampleImg; sl.look = 'capa';
+        sl.items = ['Uma ideia forte *muda tudo.*', 'E o mais curioso é *o que vem depois.*'].map(t => { const mk = takeMarks(t); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, c:T.accent })) }; });
       } else if (T.trio){
         sl.items = Array.from({ length:T.np || 3 }, () => { const mk = takeMarks('Uma frase curta *em cada foto.*'); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, b:true })) }; });
       } else if (T.look === 'revista'){
@@ -2146,6 +2192,32 @@ REGRAS DO FORMATO
 4. Frases diretas, que funcionem sozinhas e façam a pessoa querer salvar ou compartilhar.
 5. O último card tem uma chamada para ação curta (ex.: salve, compartilhe com alguém).
 6. Não use outros símbolos de markdown, hashtags nem emojis, e não escreva nada fora do roteiro.`;
+    if (T.cover) return `Crie um carrossel para o feed do Instagram sobre: ${tema}
+Quantidade: ${qtd} cards (o primeiro é a capa).${tom ? `\nTom: ${tom}.` : ''}
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Card 1
+[imagem: descrição curta da foto da capa]
+Título forte da capa com *um trecho em destaque.*
+
+Subtítulo curto que desperta curiosidade, com *um trecho em destaque.*
+
+# Card 2
+Parágrafo curto com *um trecho em destaque.*
+
+Outro parágrafo curto, uma ideia por parágrafo.
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada card começa com uma linha "# Card N". Os blocos de um card são separados por uma linha em branco.
+3. Card 1 (capa): linha "[imagem: ...]", um título de até ~70 caracteres e um subtítulo de até ~90 caracteres.
+4. Cards seguintes: de 4 a 8 parágrafos curtos (uma frase cada, no máximo ~100 caracteres), como uma conversa direta, em ritmo de frases curtas.
+5. Coloque entre *asteriscos* o trecho de 2 a 5 palavras que vai aparecer em roxo. Um ou dois trechos por bloco, no máximo.
+6. O último card termina com uma chamada para ação curta.
+7. Não use outros símbolos de markdown, hashtags nem emojis, e não escreva nada fora do roteiro.`;
     if (T.look === 'revista') return `Crie um carrossel para o feed do Instagram no estilo "síntese de revista", sobre: ${tema}
 Quantidade: ${qtd} cards (o primeiro é a capa).${tom ? `\nTom: ${tom}.` : ''}
 

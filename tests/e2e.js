@@ -84,6 +84,11 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const b = document.querySelector('#removePhotoBtn'); return !!b && b.offsetParent !== null; }), 'a foto reaparece no story (vinda do IndexedDB)');
 
+  console.log('Modelo Capa tech');
+  await page.click('#scriptBtn'); await page.fill('#scriptTa', '[modelo: capa tech]\n\n# Card 1\n[imagem: teste]\nTítulo com *destaque*\n\nSubtítulo\n\n# Card 2\nSim.\n\nOutra *frase*.');
+  await page.click('#scriptGo'); await page.waitForTimeout(900);
+  const cv = await page.evaluate(() => JSON.parse(localStorage.getItem('texto-na-foto-v2')).slides.map(s => [s.look, !!s.fade, s.items.length]));
+  ok(JSON.stringify(cv) === JSON.stringify([['capa', true, 2], [undefined, false, 2]]) || (cv.length === 2 && cv[0][0] === 'capa' && cv[1][0] == null), 'card 1 vira capa e o card 2 vira página de texto');
   ok(errs.length === 0, 'sem erros de JavaScript' + (errs.length ? ': ' + errs[0] : ''));
   await browser.close();
   console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
