@@ -76,7 +76,7 @@
                   alias:['duasfotos','2fotos','duo','legenda','podcast','corte'],
                   title:{ font:'legenda', color:'#ffffff', size:.04 }, body:{ font:'legenda', color:'#ffffff', size:.04 } },
     capa:       { name:'Capa tech (destaque roxo)', cover:true, accent:'#9b6bff', place:'center', gap:.022, long:true,
-                  hint:'carrossel em fundo preto: o card 1 é a capa (foto com degradê, título grande e subtítulo, tudo à esquerda) e os outros trazem parágrafos curtos, com trechos em roxo',
+                  hint:'carrossel em fundo preto: o card 1 é a capa (foto escurecida embaixo, título grande e subtítulo à esquerda, com degradê de branco para roxo) e os outros trazem parágrafos curtos, com trechos *entre asteriscos* em roxo',
                   alias:['capatech','roxo','destaqueroxo','capaetexto','tech','capaeparagrafos'],
                   title:{ font:'tech', color:'#ffffff', align:'left', size:.064 }, body:{ font:'tech', color:'#ffffff', align:'left', size:.036 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
@@ -1613,6 +1613,10 @@
                           align:st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
+      if (T.cover && isCover){   // capa: degradê de branco para roxo ao longo do bloco (no lugar de trechos coloridos)
+        Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' });
+        if (it.spans) { it.spans = it.spans.filter(z => z.b).map(({ c, ...z }) => z); if (!it.spans.length) delete it.spans; }
+      }
       if (!it.bg && !it.color2){   // contraste com o fundo do story
         const l = lum(hexToRgb(it.color));
         if (l > .6 && bgL > .6) it.color = '#000000'; else if (l < .35 && bgL < .35) it.color = '#ffffff';
@@ -1927,9 +1931,9 @@ Tarefa sem horário vira tarefa esquecida.` },
 
 # Card 1
 [imagem: homem de camiseta preta segurando um cubo de luz azul, painéis holográficos ao fundo]
-A Inteligência *Artificial* vai deixar *muita gente* mais burra.
+A Inteligência Artificial vai deixar muita gente mais burra.
 
-E o mais curioso é que essa gente vai acreditar *que ficou inteligente...*
+E o mais curioso é que essa gente vai acreditar que ficou inteligente...
 
 # Card 2
 Sim.
@@ -2201,9 +2205,9 @@ Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMEN
 
 # Card 1
 [imagem: descrição curta da foto da capa]
-Título forte da capa com *um trecho em destaque.*
+Título forte da capa em uma frase.
 
-Subtítulo curto que desperta curiosidade, com *um trecho em destaque.*
+Subtítulo curto que desperta curiosidade.
 
 # Card 2
 Parágrafo curto com *um trecho em destaque.*
@@ -2213,7 +2217,7 @@ Outro parágrafo curto, uma ideia por parágrafo.
 REGRAS DO FORMATO
 1. A primeira linha é sempre "[modelo: ${key}]".
 2. Cada card começa com uma linha "# Card N". Os blocos de um card são separados por uma linha em branco.
-3. Card 1 (capa): linha "[imagem: ...]", um título de até ~70 caracteres e um subtítulo de até ~90 caracteres.
+3. Card 1 (capa): linha "[imagem: ...]", um título de até ~70 caracteres e um subtítulo de até ~90 caracteres, sem asteriscos (a capa ganha um degradê de branco para roxo automaticamente).
 4. Cards seguintes: de 4 a 8 parágrafos curtos (uma frase cada, no máximo ~100 caracteres), como uma conversa direta, em ritmo de frases curtas.
 5. Coloque entre *asteriscos* o trecho de 2 a 5 palavras que vai aparecer em roxo. Um ou dois trechos por bloco, no máximo.
 6. O último card termina com uma chamada para ação curta.
