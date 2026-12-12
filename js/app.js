@@ -888,7 +888,13 @@
     $('#fitContain').classList.toggle('on', fit === 'contain'); $('#fitCover').classList.toggle('on', fit === 'cover');
     $('#flipX').classList.toggle('on', ph.fx < 0); $('#flipY').classList.toggle('on', ph.fy < 0);
   }
-  const setFit = f => { const ph = S().ph; ph.fit = f; ph.s = 1; ph.x = 0; ph.y = 0; render(); };
+  const setFit = f => {
+    const all = $('#fitAll').checked, targets = all ? slides.filter(s => s.img || s === S()) : [S()];
+    if (all) checkpoint();
+    targets.forEach(sl => { const ph = sl.ph || (sl.ph = defPh()); ph.fit = f; ph.s = 1; ph.x = 0; ph.y = 0; });
+    if (all){ buildStrip(); toast(`${f === 'cover' ? 'Preencher' : 'Inteira'} aplicado a ${targets.length} ${targets.length > 1 ? 'stories' : 'story'} · Ctrl+Z desfaz`); }
+    render();
+  };
   $('#fitContain').onclick = () => setFit('contain');
   $('#fitCover').onclick = () => setFit('cover');
   $('#centerBtn').onclick = () => { S().ph.x = 0; S().ph.y = 0; render(); };

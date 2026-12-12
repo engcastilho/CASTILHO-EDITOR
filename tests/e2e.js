@@ -84,6 +84,19 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   await page.waitForTimeout(500);
   ok(await page.evaluate(() => { const b = document.querySelector('#removePhotoBtn'); return !!b && b.offsetParent !== null; }), 'a foto reaparece no story (vinda do IndexedDB)');
 
+  console.log('Enquadramento em todos');
+  await page.setInputFiles('#fileMany', [1, 2, 3].map(i => ({ name:`f${i}.png`, mimeType:'image/png', buffer:Buffer.from(png, 'base64') }))); await page.waitForTimeout(1200);
+  const fits = () => page.evaluate(() => { const o = JSON.parse(localStorage.getItem('texto-na-foto-v2')).projects[0].slides; return o.filter(s => s.img).map(s => s.ph && s.ph.fit); });
+  await page.click('.thumb >> nth=0'); await page.waitForTimeout(200);
+  await page.setInputFiles('#fileOne', { name:'z.png', mimeType:'image/png', buffer:Buffer.from(png, 'base64') }); await page.waitForTimeout(800);
+  await page.evaluate(() => document.querySelector('#fitCover').click()); await page.waitForTimeout(900);
+  const f1 = await fits();
+  ok(f1.filter(x => x === 'cover').length === 1 && f1.length > 1, 'sem a opção, só o story atual muda');
+  await page.evaluate(() => { document.querySelector('#fitAll').checked = true; document.querySelector('#fitContain').click(); }); await page.waitForTimeout(900);
+  ok((await fits()).every(x => x === 'contain'), 'com "aplicar a todos", todos os stories mudam');
+  await page.evaluate(() => document.querySelector('#fitCover').click()); await page.waitForTimeout(900);
+  ok((await fits()).every(x => x === 'cover'), 'e o Preencher também vale para todos');
+  await page.evaluate(() => { document.querySelector('#fitAll').checked = false; });
   console.log('Modelo Capa tech');
   await page.click('#scriptBtn'); await page.fill('#scriptTa', '[modelo: capa tech]\n\n# Card 1\n[imagem: teste]\nTítulo com *destaque*\n\nSubtítulo\n\n# Card 2\nSim.\n\nOutra *frase*.');
   await page.click('#scriptGo'); await page.waitForTimeout(900);
