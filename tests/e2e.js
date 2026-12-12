@@ -113,6 +113,22 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   ok(!await page.isVisible('#board'), 'clicar num card volta ao editor');
   ok(await page.evaluate(() => document.querySelector('#boardBtn small')?.textContent === '2/3'), 'o botão mostra qual carrossel está aberto');
 
+  console.log('Logo do carrossel');
+  const logoPng = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 120; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#ff0000'; g.fillRect(0, 0, 120, 60); return c.toDataURL('image/png').split(',')[1]; });
+  await page.setInputFiles('#logoFile', { name:'logo.png', mimeType:'image/png', buffer:Buffer.from(logoPng, 'base64') });
+  await page.waitForTimeout(500);
+  ok(await page.isVisible('#logoCtl'), 'aparecem os ajustes da logo');
+  await page.click('[data-logopos=tl]'); await page.waitForTimeout(300);
+  const redAt = async (fx, fy) => page.evaluate(([fx, fy]) => { const c = document.querySelector('#stage'), d = c.getContext('2d').getImageData(Math.round(c.width*fx), Math.round(c.height*fy), 1, 1).data; return d[0] > 200 && d[1] < 60 && d[2] < 60; }, [fx, fy]);
+  ok(await redAt(.08, .04), 'a logo aparece no canto escolhido');
+  ok(!(await redAt(.7, .8)), 'e não aparece no resto do card');
+  await page.click('#newSlideBtn'); await page.waitForTimeout(400);
+  ok(await redAt(.08, .04), 'a logo aparece também em outro card do carrossel');
+  await page.waitForTimeout(900);
+  const lg = await page.evaluate(() => JSON.parse(localStorage.getItem('texto-na-foto-v2')).projects.map(p => !!p.logo));
+  ok(JSON.stringify(lg) === JSON.stringify([false, true, false]), 'a logo é só deste carrossel e fica guardada');
+  await page.reload(); await page.waitForTimeout(1500);
+  ok(await redAt(.08, .04), 'a logo volta depois de recarregar');
   ok(errs.length === 0, 'sem erros de JavaScript' + (errs.length ? ': ' + errs[0] : ''));
   await browser.close();
   console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');

@@ -155,6 +155,25 @@
     </div>
   </details>
 
+  <details open id="secLogo" data-tab="foto">
+    <summary>Logo do carrossel</summary>
+    <div class="btns">
+      <button class="btn sm" id="logoLoad">🏷 Carregar logo</button>
+      <button class="btn sm" id="logoDel" disabled>✕ Tirar logo</button>
+    </div>
+    <div id="logoCtl" hidden>
+      <div class="sl"><label>Tamanho <b id="logoSizeV"></b></label><input type="range" id="logoSize" min="3" max="80" step="1"></div>
+      <div class="sl"><label>Opacidade <b id="logoOpV"></b></label><input type="range" id="logoOp" min="20" max="100" step="1"></div>
+      <div class="sub">Posição</div>
+      <div class="btns">
+        <button class="btn sm" data-logopos="tl" title="Topo à esquerda">↖</button><button class="btn sm" data-logopos="tc" title="Topo ao centro">↑</button><button class="btn sm" data-logopos="tr" title="Topo à direita">↗</button>
+        <button class="btn sm" data-logopos="bl" title="Embaixo à esquerda">↙</button><button class="btn sm" data-logopos="bc" title="Embaixo ao centro">↓</button><button class="btn sm" data-logopos="br" title="Embaixo à direita">↘</button>
+      </div>
+      <div class="tip">Arraste a logo na tela para posicionar; a roda do mouse sobre ela muda o tamanho. Ela aparece em todos os cards deste carrossel.</div>
+    </div>
+    <input type="file" id="logoFile" accept="image/*" hidden>
+  </details>
+
   <details open id="secFundo" data-tab="fundo">
     <summary>Fundo</summary>
     <div id="bgSwatches"></div>
@@ -402,7 +421,7 @@
     <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
     <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
     <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. Sem texto selecionado, <b>Delete</b> exclui o story selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto. Com texto selecionado: <b>setas</b> movem (com <b>Shift</b>, mais), <b>Shift+clique</b> seleciona vários, <b>Ctrl+D</b> duplica. Arraste as miniaturas para reordenar os stories. Exclusões têm botão <b>Desfazer</b>.</li>
-    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa tudo em um ZIP com uma pasta por carrossel. Clique num card para editar.</li>
+    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa tudo em um ZIP com uma pasta por carrossel. Clique num card para editar. <b>Logo</b>: cada carrossel tem a sua, carregada em Foto → Logo (ou no botão 🏷 da linha); ela aparece em todos os cards e dá para arrastar, mudar tamanho e opacidade.</li>
     <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
   </ul>
 </div></div>
