@@ -2389,12 +2389,28 @@ REGRAS DO FORMATO
     ? (withAudio ? VID_MIMES_AUDIO : VID_MIMES).find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) : null;
 
   // ---- áudio de fundo ----
-  const audio = { buf: null, name: '', url: null, el: null };
+  // cada carrossel tem a sua música e o seu trecho (p.audio); `audio` aponta para a que está na tela
+  const newAudio = () => ({ buf: null, name: '', url: null, el: null, peaks: null, start: 0, end: 0 });
+  const audioOf = p => p.audio || (p.audio = newAudio());
+  let audio = newAudio();
   const fmtTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-  const aStartVal = () => audio.buf ? clamp(+$('#aStart').value || 0, 0, Math.max(0, audio.buf.duration - 0.5)) : 0;
+  const aStartVal = (A = audio) => A.buf ? clamp(+A.start || 0, 0, Math.max(0, A.buf.duration - 0.5)) : 0;
   // trecho da música usado no vídeo: de aStartVal() até aEndVal() (campo vazio = até o fim)
-  const aEndVal = () => { if (!audio.buf) return 0; const d = audio.buf.duration, v = +$('#aEnd').value, st = aStartVal(); return v > 0 ? clamp(v, Math.min(st + 0.5, d), d) : d; };
-  const aLen = () => audio.buf ? Math.max(0.5, aEndVal() - aStartVal()) : 0;
+  const aEndVal = (A = audio) => { if (!A.buf) return 0; const d = A.buf.duration, v = +A.end, st = aStartVal(A); return v > 0 ? clamp(v, Math.min(st + 0.5, d), d) : d; };
+  const aLen = (A = audio) => A.buf ? Math.max(0.5, aEndVal(A) - aStartVal(A)) : 0;
+  const readAudioInputs = () => { audio.start = +$('#aStart').value || 0; audio.end = +$('#aEnd').value || 0; };
+  function stopAllPreview(){ projects.forEach(p => p.audio && p.audio.el && p.audio.el.pause()); }
+  // coloca na tela a música/trecho de um carrossel
+  function bindAudio(A){
+    stopAudioPreview(); audio = A;
+    $('#aStart').value = A.start || 0; $('#aEnd').value = A.end > 0 ? A.end : '';
+    updateAudioUI();
+  }
+  function hookAudioEl(A){
+    A.el = new Audio(A.url);
+    A.el.onended = () => { if (audio === A) stopAudioPreview(); };
+    A.el.ontimeupdate = () => { if (audio !== A) return; if (A.el.currentTime >= aEndVal(A) - 0.02) stopAudioPreview(); else drawWave(A.el.currentTime); };
+  }
   function stopAudioPreview(){ if (audio.el){ audio.el.pause(); } $('#aPlay').textContent = '▶ Ouvir trecho'; drawWave(); }
   // onda sonora com as alças do trecho: arraste as bordas (ou o meio, para deslocar o trecho todo)
   const wave = $('#aWave');
@@ -2439,10 +2455,13 @@ REGRAS DO FORMATO
     $('#aName').textContent = has ? `${audio.name} · ${fmtTime(audio.buf.duration)}` : 'nenhum';
     $('#aName').title = has ? audio.name : '';
     $('#aPlay').hidden = $('#aDel').hidden = $('#aOpts').hidden = !has;
+    $('#aForL').hidden = !vBatch; $('#aCopyAll').hidden = !(vBatch && has && projects.length > 1);
+    if (vBatch) fillAudioFor();
     $('#aPick').textContent = has ? '🎵 Trocar música…' : '🎵 Escolher música…';
     if (has){ $('#aStart').max = Math.max(0, Math.floor(audio.buf.duration - 1)); $('#aEnd').max = Math.ceil(audio.buf.duration); }
     updateVideoInfo();
   }
+  const sharedUrl = A => projects.some(p => p.audio && p.audio !== A && p.audio.url === A.url);
   $('#aPick').onclick = () => $('#aFile').click();
   $('#aFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -2451,10 +2470,8 @@ REGRAS DO FORMATO
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const buf = await ctx.decodeAudioData(await f.arrayBuffer());
       ctx.close();
-      stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
-      audio.buf = buf; audio.name = f.name; audio.url = URL.createObjectURL(f); audio.el = new Audio(audio.url);
-      audio.el.onended = stopAudioPreview;
-      audio.el.ontimeupdate = () => { if (audio.el.currentTime >= aEndVal() - 0.02) stopAudioPreview(); else drawWave(audio.el.currentTime); };
+      stopAudioPreview(); if (audio.url && !sharedUrl(audio)) URL.revokeObjectURL(audio.url);
+      audio.buf = buf; audio.name = f.name; audio.url = URL.createObjectURL(f); hookAudioEl(audio);
       const ch = [...Array(buf.numberOfChannels).keys()].map(k => buf.getChannelData(k)), N = 900, step = Math.max(1, Math.floor(buf.length / N));
       audio.peaks = Array.from({ length:N }, (_, i) => { let m = 0; for (const d of ch) for (let j = i * step, e = Math.min(buf.length, j + step); j < e; j += Math.max(1, step >> 5)) m = Math.max(m, Math.abs(d[j])); return m; });
       const mx = Math.max(...audio.peaks) || 1; audio.peaks = audio.peaks.map(v => v / mx);
@@ -2465,8 +2482,8 @@ REGRAS DO FORMATO
     updateAudioUI();
   };
   $('#aDel').onclick = () => {
-    stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
-    Object.assign(audio, { buf: null, name: '', url: null, el: null, peaks: null }); $('#aFit').checked = false; $('#aEnd').value = '';
+    stopAudioPreview(); if (audio.url && !sharedUrl(audio)) URL.revokeObjectURL(audio.url);
+    Object.assign(audio, newAudio()); $('#aStart').value = 0; $('#aEnd').value = '';
     updateAudioUI();
   };
   $('#aPlay').onclick = () => {
@@ -2474,6 +2491,24 @@ REGRAS DO FORMATO
     if (!audio.el.paused) return stopAudioPreview();
     audio.el.currentTime = aStartVal(); audio.el.volume = +$('#aVol').value / 100;
     audio.el.play().catch(() => {}); $('#aPlay').textContent = '⏸ Parar';
+  };
+  // modo "todos": escolher de qual carrossel é a música que está sendo editada
+  function fillAudioFor(){
+    const sel = $('#aFor'), cur = projects.indexOf(projects.find(p => p.audio === audio));
+    sel.textContent = '';
+    projects.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${i + 1}. ${p.name}${p.audio?.buf ? ' 🎵' : ''}`; sel.appendChild(o); });
+    sel.value = cur >= 0 ? cur : active;
+  }
+  $('#aFor').onchange = e => { readAudioInputs(); bindAudio(audioOf(projects[+e.target.value])); fillAudioFor(); };
+  $('#aCopyAll').onclick = () => {
+    readAudioInputs();
+    if (!audio.buf) return;
+    projects.forEach(p => {
+      const A = audioOf(p); if (A === audio) return;
+      if (A.url && A.url !== audio.url && !sharedUrl(A)) URL.revokeObjectURL(A.url);
+      Object.assign(A, { buf: audio.buf, name: audio.name, url: audio.url, peaks: audio.peaks, start: audio.start, end: audio.end }); hookAudioEl(A);
+    });
+    fillAudioFor(); updateVideoInfo(); toast('Música e trecho aplicados a todos os carrosséis.');
   };
   $('#aVol').oninput = e => { $('#aVolV').textContent = e.target.value + '%'; if (audio.el) audio.el.volume = e.target.value / 100; };
   ['#aStart', '#aEnd', '#aFit', '#aFade'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
@@ -2490,11 +2525,11 @@ REGRAS DO FORMATO
     return c;
   }
   const vList = () => $('#vScope').checked && picked.size ? slides.filter(s => picked.has(s)) : slides;
-  const vParams = (cnt) => {
+  const vParams = (cnt, A = audio) => {
     const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
-    const fit = !!(audio.buf && $('#aFit').checked), n = cnt ?? vList().length;
-    if (fit && n) T = Math.max(1, (aLen() - (n - 1)*F) / n);
+    const fit = !!(A.buf && $('#aFit').checked), n = cnt ?? vList().length;
+    if (fit && n) T = Math.max(1, (aLen(A) - (n - 1)*F) / n);
     return { type, T, F, q: +$('#vQ').value, fit };
   };
   let vBatch = false;
@@ -2502,9 +2537,9 @@ REGRAS DO FORMATO
   const inProject = (p, fn) => { const sf = format, sg = logo; if (p){ format = p.format; logo = p.logo; } try { return fn(); } finally { format = sf; logo = sg; } };
   function updateBatchInfo(){
     syncProj();
-    const mime = vidMime(), { type, F, q, fit } = vParams(1), list = projects.filter(p => p.slides.length);
+    const list = projects.filter(p => p.slides.length), mime = vidMime(list.some(p => audioOf(p).buf)), { type, F, q } = vParams(1), fit = !!($('#aFit').checked && list.some(p => audioOf(p).buf));
     let total = 0, cards = 0;
-    list.forEach(p => { const n = p.slides.length, { T } = vParams(n); total += n*T + (n - 1)*F; cards += n; });
+    list.forEach(p => { const n = p.slides.length, { T } = vParams(n, audioOf(p)); total += n*T + (n - 1)*F; cards += n; });
     $('#vFadeL').hidden = type === 'cut'; $('#vScopeL').hidden = true;
     $('#vHold').disabled = fit;
     const min = Math.floor(total / 60), sec = Math.round(total % 60);
@@ -2513,10 +2548,14 @@ REGRAS DO FORMATO
     $('#vGo').disabled = !mime || !list.length;
   }
   function updateVideoInfo(){
+    readAudioInputs();
     const hold = $('#vHold'), willFit = !!(audio.buf && $('#aFit').checked);
     if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
     if (!willFit && hold.disabled && hold.dataset.prev) hold.value = hold.dataset.prev;  // e devolve ao desligar
-    if (vBatch){ updateBatchInfo(); return; }
+    if (vBatch){
+      if (audio.buf){ $('#aSel').textContent = `Trecho: ${fmtTime(aStartVal())} → ${fmtTime(aEndVal())} · ${Math.round(aLen())} s`; drawWave(); }
+      updateBatchInfo(); return;
+    }
     const n = vList().length, { type, T, F, q, fit } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
     const total = n*T + Math.max(0, n-1)*F;
     $('#vFadeL').hidden = type === 'cut';
@@ -2536,6 +2575,7 @@ REGRAS DO FORMATO
   function openVideo(batch){
     if (editing) closeEditor();
     vBatch = batch === true;
+    stopAllPreview(); bindAudio(audioOf(projects[active]));
     openModal('#videoModal');
     $('#vTitle').textContent = vBatch ? '🎬 Exportar vídeos de todos os carrosséis' : '🎬 Exportar vídeo';
     $('#vGo').textContent = vBatch ? '🎬 Gerar todos os vídeos' : '🎬 Gerar vídeo';
@@ -2558,8 +2598,8 @@ REGRAS DO FORMATO
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
   async function makeVideo(opts = {}){
-    const mime = vidMime(), list = opts.list || vList(); if (!mime || !list.length) return null;
-    const { type, T, F, q } = vParams(list.length), n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
+    const A = opts.audio || audio, mime = vidMime(!!A.buf), list = opts.list || vList(); if (!mime || !list.length) return null;
+    const { type, T, F, q } = vParams(list.length, A), n = list.length, total = n*T + (n-1)*F, pre = opts.prefix || '';
     $('#vGo').hidden = true; $('#vCancel').hidden = false; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vStatus').textContent = pre + 'Preparando os stories…';
     await document.fonts.ready;
@@ -2582,13 +2622,13 @@ REGRAS DO FORMATO
     const stream = vidCanvas.captureStream(30);
     // áudio de fundo: toca a música num AudioContext e mistura a faixa no vídeo
     let actx = null, src = null;
-    if (audio.buf){
+    if (A.buf){
       actx = new (window.AudioContext || window.webkitAudioContext)();
       await actx.resume().catch(() => {});
-      const dest = actx.createMediaStreamDestination(), g = actx.createGain(), off = aStartVal();
+      const dest = actx.createMediaStreamDestination(), g = actx.createGain(), off = aStartVal(A);
       const vol = +$('#aVol').value / 100, t0 = actx.currentTime + 0.05;
-      src = actx.createBufferSource(); src.buffer = audio.buf;
-      const segLen = aLen(), looping = segLen + 0.02 < total;
+      src = actx.createBufferSource(); src.buffer = A.buf;
+      const segLen = aLen(A), looping = segLen + 0.02 < total;
       if (looping){ src.loop = true; src.loopStart = off; src.loopEnd = off + segLen; }
       if ($('#aFade').checked){
         const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
@@ -2651,7 +2691,7 @@ REGRAS DO FORMATO
     $('#vDone').hidden = true; $('#vidOut').hidden = true;
     for (let k = 0; k < list.length; k++){
       const p = list[k]; let base = slugOf(p.name), j = 2; const b0 = base; while (used.has(base)) base = `${b0}-${j++}`; used.add(base);
-      const r = await makeVideo({ list:p.slides, proj:p, batch:true, prefix:`Carrossel ${k + 1} de ${list.length} (${p.name}) · ` });
+      const r = await makeVideo({ list:p.slides, proj:p, audio:audioOf(p), batch:true, prefix:`Carrossel ${k + 1} de ${list.length} (${p.name}) · ` });
       if (!r){ $('#vStatus').textContent = 'Gravação cancelada.'; return; }
       files.push(new File([r.blob], `${base}.${r.ext}`, { type:r.blob.type }));
     }
@@ -3029,6 +3069,7 @@ REGRAS DO FORMATO
   // ================= início =================
   const restored = restore();
   if (!projects.length){ projects = [newProject(projName(1), format, slides)]; active = 0; }
+  audio = audioOf(projects[active]);
   updateProjLabel(); syncLogoUI();
   $('#format').value = format;
   $('#tapHint').textContent = coarse ? 'Toque para escrever' : 'Clique para escrever';
