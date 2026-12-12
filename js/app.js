@@ -2392,14 +2392,55 @@ REGRAS DO FORMATO
   const audio = { buf: null, name: '', url: null, el: null };
   const fmtTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
   const aStartVal = () => audio.buf ? clamp(+$('#aStart').value || 0, 0, Math.max(0, audio.buf.duration - 0.5)) : 0;
-  function stopAudioPreview(){ if (audio.el){ audio.el.pause(); } $('#aPlay').textContent = '▶ Ouvir'; }
+  // trecho da música usado no vídeo: de aStartVal() até aEndVal() (campo vazio = até o fim)
+  const aEndVal = () => { if (!audio.buf) return 0; const d = audio.buf.duration, v = +$('#aEnd').value, st = aStartVal(); return v > 0 ? clamp(v, Math.min(st + 0.5, d), d) : d; };
+  const aLen = () => audio.buf ? Math.max(0.5, aEndVal() - aStartVal()) : 0;
+  function stopAudioPreview(){ if (audio.el){ audio.el.pause(); } $('#aPlay').textContent = '▶ Ouvir trecho'; drawWave(); }
+  // onda sonora com as alças do trecho: arraste as bordas (ou o meio, para deslocar o trecho todo)
+  const wave = $('#aWave');
+  function drawWave(cursor){
+    if (!audio.buf || !audio.peaks || !wave.clientWidth) return;
+    const dpr = window.devicePixelRatio || 1, w = wave.clientWidth, h = wave.clientHeight || 64, dur = audio.buf.duration;
+    wave.width = Math.round(w * dpr); wave.height = Math.round(h * dpr);
+    const c = wave.getContext('2d'); c.scale(dpr, dpr);
+    const a = aStartVal() / dur * w, b = aEndVal() / dur * w, pk = audio.peaks;
+    for (let x = 0; x < w; x += 2){
+      const amp = Math.max(1, pk[Math.min(pk.length - 1, Math.floor(x / w * pk.length))] * h * .46);
+      c.fillStyle = x >= a && x <= b ? '#ee2a7b' : '#4a4a5a'; c.fillRect(x, h/2 - amp, 1.5, amp * 2);
+    }
+    c.fillStyle = '#fff'; c.fillRect(a - 1.5, 0, 3, h); c.fillRect(b - 1.5, 0, 3, h);
+    if (cursor != null){ c.fillStyle = '#ffd60a'; c.fillRect(cursor / dur * w - 1, 0, 2, h); }
+  }
+  let wdrag = null;
+  const waveT = e => { const r = wave.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * audio.buf.duration; };
+  function setSel(a, b){
+    const d = audio.buf.duration, r1 = v => Math.round(v * 10) / 10;
+    $('#aStart').value = r1(a); $('#aEnd').value = b >= d - 0.05 ? '' : r1(b);
+    updateVideoInfo();
+  }
+  wave.addEventListener('pointerdown', e => {
+    if (!audio.buf) return; wave.setPointerCapture(e.pointerId);
+    const t = waveT(e), a = aStartVal(), b = aEndVal(), tol = 12 / wave.clientWidth * audio.buf.duration;
+    wdrag = Math.abs(t - a) <= tol ? { m:'a' } : Math.abs(t - b) <= tol ? { m:'b' } : t > a && t < b ? { m:'mv', off:t - a, len:b - a } : t < a ? { m:'a' } : { m:'b' };
+    if (wdrag.m !== 'mv') wave.dispatchEvent(new PointerEvent('pointermove', { clientX:e.clientX, clientY:e.clientY, pointerId:e.pointerId }));
+  });
+  wave.addEventListener('pointermove', e => {
+    if (!wdrag || !audio.buf) return;
+    const t = waveT(e), a = aStartVal(), b = aEndVal(), d = audio.buf.duration;
+    if (wdrag.m === 'a') setSel(clamp(t, 0, b - 0.5), b);
+    else if (wdrag.m === 'b') setSel(a, clamp(t, a + 0.5, d));
+    else { const st = clamp(t - wdrag.off, 0, d - wdrag.len); setSel(st, st + wdrag.len); }
+  });
+  wave.addEventListener('pointerup', () => { wdrag = null; });
+  wave.addEventListener('pointercancel', () => { wdrag = null; });
+  addEventListener('resize', () => drawWave());
   function updateAudioUI(){
     const has = !!audio.buf;
     $('#aName').textContent = has ? `${audio.name} · ${fmtTime(audio.buf.duration)}` : 'nenhum';
     $('#aName').title = has ? audio.name : '';
     $('#aPlay').hidden = $('#aDel').hidden = $('#aOpts').hidden = !has;
     $('#aPick').textContent = has ? '🎵 Trocar música…' : '🎵 Escolher música…';
-    if (has) $('#aStart').max = Math.max(0, Math.floor(audio.buf.duration - 1));
+    if (has){ $('#aStart').max = Math.max(0, Math.floor(audio.buf.duration - 1)); $('#aEnd').max = Math.ceil(audio.buf.duration); }
     updateVideoInfo();
   }
   $('#aPick').onclick = () => $('#aFile').click();
@@ -2413,7 +2454,11 @@ REGRAS DO FORMATO
       stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
       audio.buf = buf; audio.name = f.name; audio.url = URL.createObjectURL(f); audio.el = new Audio(audio.url);
       audio.el.onended = stopAudioPreview;
-      $('#aStart').value = 0;
+      audio.el.ontimeupdate = () => { if (audio.el.currentTime >= aEndVal() - 0.02) stopAudioPreview(); else drawWave(audio.el.currentTime); };
+      const ch = [...Array(buf.numberOfChannels).keys()].map(k => buf.getChannelData(k)), N = 900, step = Math.max(1, Math.floor(buf.length / N));
+      audio.peaks = Array.from({ length:N }, (_, i) => { let m = 0; for (const d of ch) for (let j = i * step, e = Math.min(buf.length, j + step); j < e; j += Math.max(1, step >> 5)) m = Math.max(m, Math.abs(d[j])); return m; });
+      const mx = Math.max(...audio.peaks) || 1; audio.peaks = audio.peaks.map(v => v / mx);
+      $('#aStart').value = 0; $('#aEnd').value = '';
     } catch {
       toast('Não consegui ler esse arquivo de áudio. Tente MP3, M4A ou WAV.');
     }
@@ -2421,7 +2466,7 @@ REGRAS DO FORMATO
   };
   $('#aDel').onclick = () => {
     stopAudioPreview(); if (audio.url) URL.revokeObjectURL(audio.url);
-    Object.assign(audio, { buf: null, name: '', url: null, el: null }); $('#aFit').checked = false;
+    Object.assign(audio, { buf: null, name: '', url: null, el: null, peaks: null }); $('#aFit').checked = false; $('#aEnd').value = '';
     updateAudioUI();
   };
   $('#aPlay').onclick = () => {
@@ -2431,7 +2476,7 @@ REGRAS DO FORMATO
     audio.el.play().catch(() => {}); $('#aPlay').textContent = '⏸ Parar';
   };
   $('#aVol').oninput = e => { $('#aVolV').textContent = e.target.value + '%'; if (audio.el) audio.el.volume = e.target.value / 100; };
-  ['#aStart', '#aFit', '#aFade'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
+  ['#aStart', '#aEnd', '#aFit', '#aFade'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
   let vjob = null, vidUrl = null, vidFile = null;
   const vidCanvas = $('#vidCanvas');
   function videoDims(q){
@@ -2449,7 +2494,7 @@ REGRAS DO FORMATO
     const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
     const fit = !!(audio.buf && $('#aFit').checked), n = cnt ?? vList().length;
-    if (fit && n) T = Math.max(1, (audio.buf.duration - aStartVal() - (n - 1)*F) / n);
+    if (fit && n) T = Math.max(1, (aLen() - (n - 1)*F) / n);
     return { type, T, F, q: +$('#vQ').value, fit };
   };
   let vBatch = false;
@@ -2480,8 +2525,9 @@ REGRAS DO FORMATO
     hold.disabled = fit;
     let aInfo = '';
     if (audio.buf){
-      const left = audio.buf.duration - aStartVal();
-      aInfo = ` · 🎵 com música${left + 0.05 < total ? ' (a música é curta: ela vai repetir)' : ''}`;
+      const left = aLen();
+      aInfo = ` · 🎵 com música${left + 0.05 < total ? ' (o trecho da música é curto: ele vai repetir)' : ''}`;
+      $('#aSel').textContent = `Trecho: ${fmtTime(aStartVal())} → ${fmtTime(aEndVal())} · ${Math.round(left)} s`; drawWave();
     }
     $('#vInfo').innerHTML = !mime ? '⚠️ Este navegador não consegue gravar vídeo. Use o Chrome, Edge ou Safari atualizados.'
       : `${n} ${n > 1 ? 'stories' : 'story'} · duração ≈ <b>${Math.round(total)} s</b>${fit ? ` (${(Math.round(T*10)/10).toString().replace('.', ',')} s por story)` : ''} · ${VW}×${VH} · ${mime.includes('mp4') ? '<b>MP4</b>' : '<b>WebM</b> (⚠️ o Instagram pode não aceitar WebM — use o Chrome/Edge atualizado para gerar MP4)'}${aInfo}`;
@@ -2542,7 +2588,8 @@ REGRAS DO FORMATO
       const dest = actx.createMediaStreamDestination(), g = actx.createGain(), off = aStartVal();
       const vol = +$('#aVol').value / 100, t0 = actx.currentTime + 0.05;
       src = actx.createBufferSource(); src.buffer = audio.buf;
-      if (audio.buf.duration - off < total){ src.loop = true; src.loopStart = off; src.loopEnd = audio.buf.duration; }
+      const segLen = aLen(), looping = segLen + 0.02 < total;
+      if (looping){ src.loop = true; src.loopStart = off; src.loopEnd = off + segLen; }
       if ($('#aFade').checked){
         const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
         g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
@@ -2550,7 +2597,7 @@ REGRAS DO FORMATO
       } else g.gain.value = vol;
       src.connect(g).connect(dest);
       stream.addTrack(dest.stream.getAudioTracks()[0]);
-      src.start(t0, off);
+      if (looping) src.start(t0, off); else src.start(t0, off, segLen);
     }
     const clockNow = () => actx ? actx.currentTime : performance.now() / 1000;
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });

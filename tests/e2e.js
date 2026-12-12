@@ -138,6 +138,16 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   ok((await page.textContent('#vStatus')).includes('3 vídeos'), 'um vídeo por carrossel');
   await page.keyboard.press('Escape'); await page.click('.bd-row >> nth=0 >> [data-a=video]');
   ok(await page.evaluate(() => document.querySelector('#vTitle').textContent === '🎬 Exportar vídeo'), 'o botão da linha abre o vídeo só daquele carrossel');
+  console.log('Trecho da música');
+  const wav = (() => { const sr = 8000, n = sr * 6, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin(i * .2)), 44 + i * 2); return b; })();
+  await page.keyboard.press('Escape'); await page.click('#videoBtn'); await page.waitForSelector('#videoModal.open');
+  await page.setInputFiles('#aFile', { name:'tom.wav', mimeType:'audio/wav', buffer:wav }); await page.waitForTimeout(1000);
+  ok(await page.isVisible('#aWave'), 'a onda sonora aparece');
+  const wr = await page.$eval('#aWave', c => { const b = c.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+  await page.mouse.move(wr[0] + 2, wr[1] + wr[3] / 2); await page.mouse.down(); await page.mouse.move(wr[0] + wr[2] * .5, wr[1] + wr[3] / 2, { steps:5 }); await page.mouse.up();
+  ok(Math.abs(+await page.inputValue('#aStart') - 3) < .6, 'arrastar a borda esquerda define o início do trecho');
+  await page.fill('#aEnd', '5');
+  ok((await page.textContent('#aSel')).includes('→ 0:05'), 'o campo "Terminar em" atualiza o trecho');
   ok(errs.length === 0, 'sem erros de JavaScript' + (errs.length ? ': ' + errs[0] : ''));
   await browser.close();
   console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');

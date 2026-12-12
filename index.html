@@ -346,15 +346,18 @@
         <div class="vrow"><b>🎵 Áudio de fundo</b><span class="muted" id="aName">nenhum</span></div>
         <div class="btns" style="margin:0">
           <button class="btn sm" id="aPick">🎵 Escolher música…</button>
-          <button class="btn sm" id="aPlay" hidden>▶ Ouvir</button>
+          <button class="btn sm" id="aPlay" hidden>▶ Ouvir trecho</button>
           <button class="btn sm" id="aDel" hidden>✕ Remover</button>
         </div>
         <input type="file" id="aFile" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,video/mp4,.mp4,.mov" hidden>
         <div id="aOpts" hidden>
+          <canvas id="aWave" title="Arraste as bordas para escolher o trecho; arraste o meio para deslocá-lo"></canvas>
+          <div class="tip" id="aSel" style="margin:2px 0 6px"></div>
           <label>Volume <span class="vrange"><input type="range" id="aVol" min="0" max="100" value="80"><span id="aVolV">80%</span></span></label>
           <label>Começar a música em <span><input type="number" id="aStart" value="0" min="0" step="0.5"> s</span></label>
+          <label>Terminar em <span><input type="number" id="aEnd" min="0" step="0.5" placeholder="fim"> s</span></label>
           <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="aFade" checked> Fade de entrada e saída do som</label>
-          <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="aFit"> Ajustar o tempo dos stories ao tamanho da música</label>
+          <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="aFit"> Ajustar o tempo dos stories ao trecho da música</label>
         </div>
       </div>
       <div class="tip" id="vInfo"></div>
@@ -422,7 +425,7 @@
     <li><b>Ctrl + clique</b> ou <b>Shift + clique</b> nas miniaturas: seleciona vários stories para excluir, limpar textos, tirar fotos ou aplicar estilo de uma vez.</li>
     <li><b>Ctrl+V</b>: cola uma imagem no story atual, ou abre o roteiro se você colar texto com várias linhas.</li>
     <li><b>← →</b>: troca de story. 1º clique seleciona o texto (<b>Delete</b> apaga direto); clique de novo ou <b>Enter</b> abre a edição. Sem texto selecionado, <b>Delete</b> exclui o story selecionado. <b>Esc</b> ou <b>Ctrl+Enter</b>: concluir texto. Com texto selecionado: <b>setas</b> movem (com <b>Shift</b>, mais), <b>Shift+clique</b> seleciona vários, <b>Ctrl+D</b> duplica. Arraste as miniaturas para reordenar os stories. Exclusões têm botão <b>Desfazer</b>.</li>
-    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa as imagens em um ZIP com uma pasta por carrossel, e <b>Vídeos de todos</b> grava um vídeo de cada carrossel (um depois do outro) em um ZIP. Cada linha também tem o seu <b>🎬 Vídeo</b>. Clique num card para editar. <b>Logo</b>: cada carrossel tem a sua, carregada em Foto → Logo (ou no botão 🏷 da linha); ela aparece em todos os cards e dá para arrastar, mudar tamanho e opacidade.</li>
+    <li><b>▦ Carrosséis</b>: o painel mostra todos os carrosséis em linhas. Cada linha tem seu próprio <b>Colar prompt</b>, estilo, fotos, apagar em lote e <b>Baixar</b>; <b>Exportar todos</b> baixa as imagens em um ZIP com uma pasta por carrossel, e <b>Vídeos de todos</b> grava um vídeo de cada carrossel (um depois do outro) em um ZIP. Cada linha também tem o seu <b>🎬 Vídeo</b>. Na música do vídeo, arraste as bordas da onda sonora para escolher o trecho que será usado. Clique num card para editar. <b>Logo</b>: cada carrossel tem a sua, carregada em Foto → Logo (ou no botão 🏷 da linha); ela aparece em todos os cards e dá para arrastar, mudar tamanho e opacidade.</li>
     <li>Os textos ficam guardados neste navegador; as fotos precisam ser carregadas de novo se você fechar a página.</li>
   </ul>
 </div></div>

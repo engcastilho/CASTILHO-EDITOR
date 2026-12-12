@@ -361,3 +361,5 @@
   .bd-head { gap:5px; }
   .bd-head .btn { padding:5px 8px; font-size:12.5px; }
   .bd-head .bd-name { font-size:13.5px; padding:5px 8px; width:min(170px,100%); }
+
+  #aWave { width:100%; height:64px; display:block; background:#0e0e14; border:1px solid var(--line); border-radius:8px; touch-action:none; cursor:ew-resize; margin:4px 0; }
