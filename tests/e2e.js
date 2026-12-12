@@ -148,6 +148,19 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   ok(Math.abs(+await page.inputValue('#aStart') - 3) < .6, 'arrastar a borda esquerda define o início do trecho');
   await page.fill('#aEnd', '5');
   ok((await page.textContent('#aSel')).includes('→ 0:05'), 'o campo "Terminar em" atualiza o trecho');
+  console.log('Arrastar cards no painel');
+  await page.keyboard.press('Escape'); if (!(await page.isVisible('#bdVideoAll'))) await page.click('#boardBtn');
+  for (let k = 0; k < 2; k++){ await page.click('.bd-row:nth-child(1) [data-a=addcard]'); await page.waitForTimeout(300); if (!(await page.isVisible('#bdVideoAll'))) await page.click('#boardBtn'); }
+  const notes = () => page.$$eval('.bd-row >> nth=0 >> .bd-card', cs => cs.length);
+  const n0 = await notes(), ttl = async i => page.$eval(`.bd-row:nth-child(1) .bd-card:nth-child(${i + 1})`, e => e.title);
+  const t1b = await ttl(0);
+  await page.dragAndDrop('.bd-row:nth-child(1) .bd-card:nth-child(1)', '.bd-row:nth-child(1) .bd-card:nth-child(3)');
+  await page.waitForTimeout(300);
+  ok(await notes() === n0, 'arrastar no painel mantém a quantidade de cards');
+  const lastBefore = await page.$$eval('.bd-row:nth-child(2) .bd-card', c => c.length);
+  await page.dragAndDrop('.bd-row:nth-child(1) .bd-card:nth-child(1)', '.bd-row:nth-child(2) .bd-add');
+  await page.waitForTimeout(300);
+  ok(await page.$$eval('.bd-row:nth-child(2) .bd-card', c => c.length) === lastBefore + 1 && await notes() === n0 - 1, 'arrastar para outro carrossel move o card');
   console.log('Música por carrossel');
   const selTxt = async () => (await page.textContent('#aSel')).trim();
   const t0 = await selTxt();

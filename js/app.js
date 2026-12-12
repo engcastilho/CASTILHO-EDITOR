@@ -2997,12 +2997,37 @@ REGRAS DO FORMATO
         b.title = `Card ${si + 1} — clique para editar` + (sl.note ? `\n💡 ${sl.note}` : '');
         const cv = document.createElement('canvas'), n = document.createElement('span'); n.textContent = si + 1; b.append(cv, n); strip.appendChild(b);
         drawThumbIn(p, si, cv, 120);
+        b.draggable = true;
+        b.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', `bd:${pi}:${si}`); e.dataTransfer.effectAllowed = 'move'; b.classList.add('dragging'); });
+        b.addEventListener('dragend', () => rowsEl.querySelectorAll('.dragging,.dragover').forEach(t => t.classList.remove('dragging', 'dragover')));
       });
       const add = document.createElement('button'); add.className = 'bd-add'; add.dataset.a = 'addcard'; add.textContent = '+'; add.title = 'Novo card neste carrossel'; strip.appendChild(add);
+      // soltar um card sobre outro (ou no "+") reordena; entre carrosséis também move
+      strip.addEventListener('dragover', e => { if (!e.dataTransfer.types.includes('text/plain')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+        rowsEl.querySelectorAll('.dragover').forEach(t => t.classList.remove('dragover')); const t = e.target.closest('.bd-card,.bd-add'); if (t) t.classList.add('dragover'); });
+      strip.addEventListener('dragleave', e => { if (!strip.contains(e.relatedTarget)) strip.querySelectorAll('.dragover').forEach(t => t.classList.remove('dragover')); });
+      strip.addEventListener('drop', e => {
+        const m = /^bd:(\d+):(\d+)$/.exec(e.dataTransfer.getData('text/plain')); if (!m) return;
+        e.preventDefault(); const t = e.target.closest('.bd-card,.bd-add'); if (!t) return;
+        moveCardTo(+m[1], +m[2], pi, t.classList.contains('bd-add') ? p.slides.length : +t.dataset.si);
+      });
       rowsEl.appendChild(row);
       if (lefts[pi]) strip.scrollLeft = lefts[pi];
     });
     rowsEl.scrollTop = top; scheduleSave();
+  }
+  function moveCardTo(fp, fi, tp, ti){
+    syncProj();
+    const src = projects[fp], dst = projects[tp]; if (!src || !dst || !src.slides[fi]) return;
+    if (fp === tp && ti === fi) return;
+    if (fp === tp){ /* termina na posição do card onde soltou, como na faixa de baixo */ }
+    else if (src.slides.length < 2){ toast('Um carrossel precisa ficar com pelo menos 1 card.'); return; }
+    checkpoint();
+    const [sl] = src.slides.splice(fi, 1); dst.slides.splice(Math.min(ti, dst.slides.length), 0, sl);
+    if (fp === active) cur = clamp(cur, 0, slides.length - 1);
+    if (tp === active) cur = dst.slides.indexOf(sl);
+    src.cur = clamp(src.cur, 0, src.slides.length - 1);
+    syncProj(); buildStrip(); renderBoard();
   }
   function openBoard(){ if (editing) closeEditor(); exitPick(); selected = null; syncProj(); document.body.classList.add('board-on'); renderBoard(); }
   function closeBoard(){ document.body.classList.remove('board-on'); fit(); }
