@@ -621,7 +621,10 @@
     const sx = canvas.width / W, sy = canvas.height / H;
     ctx.setTransform(sx, 0, 0, sy, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    drawScene(ctx, S(), sx, true);
+    // story com vídeo: o palco mostra o quadro atual do vídeo (tocando ou parado), já posicionado com os textos por cima
+    const sl0 = S(), lv = liveVidEl(sl0), si0 = sl0.img;
+    if (lv) sl0.img = lv;
+    try { drawScene(ctx, sl0, sx, true); } finally { if (lv) sl0.img = si0; }
     if (editing) drawPreview();
     updateUI(); updateSelbar(); scheduleThumb(cur); scheduleSave(); scheduleCommit();
   }
@@ -881,6 +884,12 @@
   const fmtSec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
   // faixa do vídeo no editor do story: quadros ao longo do vídeo + alças de início/fim + player do trecho
   const vdPlayer = $('#vdPlayer');
+  const liveVidEl = sl => sl && sl.vid && sl.img && vdPlayer.dataset.u === sl.vid.url && vdPlayer.readyState >= 2 && vdPlayer.videoWidth ? vdPlayer : null;
+  let vdLoop = 0;
+  const vdFrames = () => { render(); vdLoop = vdPlayer.paused ? 0 : requestAnimationFrame(vdFrames); };
+  vdPlayer.addEventListener('play', () => { cancelAnimationFrame(vdLoop); vdLoop = requestAnimationFrame(vdFrames); });
+  ['seeked', 'loadeddata', 'pause'].forEach(ev => vdPlayer.addEventListener(ev, () => render()));
+  vdPlayer.addEventListener('loadedmetadata', () => { const sl = S(); if (sl && sl.vid) vdTrackSync(sl); });
   function vdFilmGen(v){
     if (v.film || v._filming) return; v._filming = true;
     const N = 12, c = document.createElement('canvas'), el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto';
@@ -898,6 +907,7 @@
     const v = sl.vid; if (!v) return;
     if (vdPlayer.dataset.u !== v.url){ vdPlayer.pause(); vdPlayer.dataset.u = v.url; vdPlayer.src = v.url; $('#vdPlay').textContent = '▶ Ver/ouvir trecho'; }
     vdPlayer.volume = clamp(v.vol, 0, 1);
+    if (vdPlayer.paused && (vdPlayer.currentTime < (v.start || 0) - 0.05 || vdPlayer.currentTime > vidEnd(v) + 0.05) && vdPlayer.readyState >= 1) vdPlayer.currentTime = v.start || 0;
     const pc = t => (clamp(t / v.dur, 0, 1) * 100) + '%', st = $('#vdSel');
     st.style.left = pc(v.start || 0); st.style.width = (clamp((vidEnd(v) - (v.start || 0)) / v.dur, 0, 1) * 100) + '%';
     if (v.film){ const cv = $('#vdFilm'); if (cv.dataset.u !== v.url){ cv.width = v.film.width; cv.height = v.film.height; cv.getContext('2d').drawImage(v.film, 0, 0); cv.dataset.u = v.url; } }
