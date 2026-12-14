@@ -255,6 +255,10 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   const endV = +await page.inputValue('#vdEnd');
   ok(endV > 0.5 && endV < 2.5, 'arrastar a alça do fim da faixa muda o fim do trecho (' + endV + ' s)');
   await page.fill('#vdStart', '0'); await page.fill('#vdEnd', '');
+  await page.mouse.move(tb[0] + tb[2] * .3, tb[1] + tb[3] / 2); await page.mouse.down(); await page.mouse.move(tb[0] + tb[2] * .7, tb[1] + tb[3] / 2, { steps:6 }); await page.mouse.up(); await page.waitForTimeout(400);
+  const s2 = +await page.inputValue('#vdStart'), e2 = +await page.inputValue('#vdEnd');
+  ok(s2 > 0.5 && s2 < 1.3 && e2 > 1.6 && e2 < 2.5, 'arrastar na faixa desenha a região de corte (' + s2 + ' → ' + e2 + ' s)');
+  await page.fill('#vdStart', '0'); await page.fill('#vdEnd', '');
   await page.evaluate(() => { document.activeElement && document.activeElement.blur(); document.querySelector('#vdPlayer').currentTime = 1; }); await page.waitForTimeout(500);
   await page.keyboard.press('i'); await page.waitForTimeout(300);
   ok(Math.abs(+await page.inputValue('#vdStart') - 1) < .35, 'tecla I marca a entrada no ponto do player (' + await page.inputValue('#vdStart') + ' s)');

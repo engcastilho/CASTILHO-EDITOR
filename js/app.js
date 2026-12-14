@@ -914,18 +914,28 @@
     else { $('#vdFilm').dataset.u = ''; vdFilmGen(v); }
   }
   {
-    const tr = $('#vdTrack'); let d = null;
+    const tr = $('#vdTrack'); let d = null, sel0 = null;
     const tOf = e => { const r = tr.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * S().vid.dur; };
     const setMark = t => { const v = S().vid; if (v) $('#vdMark').style.left = (clamp(t / v.dur, 0, 1) * 100) + '%'; };
     tr.addEventListener('pointerdown', e => {
       const sl = S(), v = sl.vid; if (!v) return; tr.setPointerCapture(e.pointerId);
       const t = tOf(e), tol = 12 / tr.getBoundingClientRect().width * v.dur, a = v.start || 0, b = vidEnd(v);
       vdPlayer.pause(); $('#vdPlay').textContent = '▶ Ver/ouvir trecho';
-      d = Math.abs(t - a) <= tol ? 'a' : Math.abs(t - b) <= tol ? 'b' : 'seek'; if (d === 'seek'){ vdPlayer.currentTime = t; setMark(t); }
+      d = Math.abs(t - a) <= tol ? 'a' : Math.abs(t - b) <= tol ? 'b' : 'seek'; if (d === 'seek'){ vdPlayer.currentTime = t; setMark(t); sel0 = { t, x:e.clientX }; }
     });
     tr.addEventListener('pointermove', e => {
       if (!d) return; const sl = S(), v = sl.vid; if (!v) return; const t = tOf(e);
-      if (d === 'seek'){ vdPlayer.currentTime = t; setMark(t); return; }
+      if (d === 'seek'){
+        // arrastar em área livre da faixa desenha uma nova região de corte (um clique simples só leva o player ao ponto)
+        if (sel0 && Math.abs(e.clientX - sel0.x) > 5) d = 'sel';
+        else { vdPlayer.currentTime = t; setMark(t); return; }
+      }
+      if (d === 'sel'){
+        const lo = Math.min(sel0.t, t), hi = Math.max(sel0.t, t);
+        v.start = Math.round(clamp(lo, 0, v.dur - 0.3) * 10) / 10;
+        const nb = Math.round(clamp(Math.max(hi, v.start + 0.3), v.start + 0.3, v.dur) * 10) / 10; v.end = nb >= v.dur - 0.05 ? 0 : nb;
+        vdPlayer.currentTime = v.start; setMark(v.start); render(); syncVidUI(sl); return;
+      }
       if (d === 'a') v.start = Math.round(clamp(t, 0, vidEnd(v) - 0.3) * 10) / 10;
       else { const nb = Math.round(clamp(t, (v.start || 0) + 0.3, v.dur) * 10) / 10; v.end = nb >= v.dur - 0.05 ? 0 : nb; }
       vdPlayer.currentTime = d === 'a' ? v.start : vidEnd(v); setMark(vdPlayer.currentTime);
