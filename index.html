@@ -15,7 +15,7 @@
 <title>Texto na Foto — editor de Stories</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Courgette&family=Inter:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@500;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Courgette&family=Inter:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@500;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Special+Elite&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -205,6 +205,10 @@
       <button class="btn sm" id="addBtn">Aa Novo texto</button>
       <button class="btn sm" id="delTextBtn">🗑 Apagar selecionado</button>
     </div>
+    <div class="btns">
+      <button class="btn sm" id="addQBtn" title="Adesivo &quot;Faça qualquer pergunta&quot; com a pergunta de um seguidor">❓ Caixa de pergunta</button>
+      <button class="btn sm" id="addABtn" title="Caixa preta com letra de máquina de escrever, embaixo do último texto">▭ Caixa de resposta</button>
+    </div>
     <div class="btns"><button class="btn sm" id="clearTextsBtn">🧹 Limpar textos deste story</button></div>
     <div class="tip">Toque na tela para escrever; toque num texto para editar. Arraste até a lixeira para apagar.</div>
   </details>
@@ -293,6 +297,7 @@
       <span class="vsep"></span>
       <span id="gradPresets" style="display:flex;gap:8px"></span>
     </div>
+    <div class="row" id="qhRow" hidden><label class="qhl">Título da caixinha <input id="qhIn" maxlength="40" autocomplete="off" spellcheck="false"></label></div>
     <div class="row" id="spanRow">
       <span class="spanTip" id="spanTip"></span>
       <button class="chip sm" id="spanBold" hidden><b>B</b> Negrito no trecho</button>
@@ -432,8 +437,9 @@
     <tr><td># Story 1</td><td>Começa um novo story (o título depois do número é ignorado).</td></tr>
     <tr><td>linha em branco</td><td>Separa textos dentro do mesmo story (ex.: título e subtítulo). Um texto pode ter várias linhas.</td></tr>
     <tr><td>[ ... ]</td><td>Linha de configuração. Logo acima de um texto, vale para aquele texto. Antes do primeiro story, vale para todos. Separe as opções com <b>|</b>.</td></tr>
-    <tr><td>modelo</td><td>Estilo automático de todo o roteiro (no topo): clássico, editorial, editorial 2 (caixas brancas), post (cartão com perfil, para o feed), destaque (frase forte + @), revista (capa creme + tópicos, feed 4:5), três fotos (feed 3:4), duas fotos (legenda, feed 3:4), minimalista, impacto, caixinhas, máquina, neon, degradê, manchete</td></tr>
-    <tr><td>fonte</td><td>clássico, leve, simples, grotesca, serifa, moderno, neon, máquina, forte</td></tr>
+    <tr><td>modelo</td><td>Estilo automático de todo o roteiro (no topo): clássico, editorial, editorial 2 (caixas brancas), caixa de perguntas (adesivo de pergunta + caixas de resposta), post (cartão com perfil, para o feed), destaque (frase forte + @), revista (capa creme + tópicos, feed 4:5), três fotos (feed 3:4), duas fotos (legenda, feed 3:4), minimalista, impacto, caixinhas, máquina, neon, degradê, manchete</td></tr>
+    <tr><td>fonte</td><td>clássico, leve, simples, grotesca, serifa, moderno, neon, máquina, máquina lisa, forte</td></tr>
+    <tr><td>pergunta</td><td>No modelo <b>caixa de perguntas</b>: título do adesivo (padrão: <i>Faça qualquer pergunta</i>), ex.: <i>[pergunta: Me pergunte algo]</i>. Num story sem pergunta, use <i>[pergunta: não]</i>.</td></tr>
     <tr><td>cor</td><td>branco, preto, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa, marrom, cinza, dourado… ou #RRGGBB. <b>Degradê:</b> duas cores com &gt; (ex.: <i>rosa &gt; laranja</i>)</td></tr>
     <tr><td>caixa</td><td>sem, sólida, translúcida (o fundo atrás das letras)</td></tr>
     <tr><td>forma</td><td>linhas (estilo Instagram, uma caixa por linha), bloco (um retângulo), faixa (retângulo na largura toda)</td></tr>

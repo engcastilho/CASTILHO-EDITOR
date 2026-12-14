@@ -18,6 +18,7 @@
     legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
     tech:     { label:'Tech',     family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.006, lh:1.16 },
     techleve: { label:'Tech leve', family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.004, lh:1.1 },
+    mono:     { label:'Máquina lisa', family:'"Courier Prime", "Courier New", monospace', weight:400, upper:false, spacing:0, lh:1.24 },
     jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
   };
   const fontStr = (f, fs, w) => `${f.style || 'normal'} ${w || f.weight} ${fs}px ${f.family}`;
@@ -80,6 +81,10 @@
                   hint:'carrossel em fundo preto: o card 1 é a capa (foto escurecida embaixo, título grande e subtítulo à esquerda, com degradê de branco para roxo) e os outros trazem parágrafos curtos, também com degradê de branco para roxo',
                   alias:['capatech','roxo','destaqueroxo','capaetexto','tech','capaeparagrafos'],
                   title:{ font:'tech', color:'#ffffff', align:'left', size:.064 }, body:{ font:'techleve', color:'#ffffff', align:'left', size:.036 } },
+    pergunta:   { name:'Caixa de perguntas', q:true, accent:'#ff3040',
+                  hint:'resposta a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo "Faça qualquer pergunta"); os outros textos são a resposta, em blocos curtos dentro de caixas',
+                  alias:['caixadepergunta','caixinha','perguntas','pergunta','perguntaeresposta','qa','duvidas'],
+                  title:{ font:'leve', color:'#34373d', size:.036 }, body:{ font:'mono', color:'#000000', bg:1, shape:'bloco', size:.046 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
@@ -204,7 +209,9 @@
       for (const seg of segments(t, start, bsp)){ c.font = fontStr(f, fs, seg.b ? bw : 0); w += c.measureText(seg.t).width; }
       c.font = fontStr(f, fs); return w * sq;
     };
-    const maxW = W * (it.mw || MAXW), lines = [], starts = [];   // starts = posição de cada linha no texto (para as cores por trecho)
+    // adesivo de pergunta: cartão branco com faixa de título; tudo proporcional ao tamanho da letra (a pinça aumenta o adesivo inteiro)
+    const qW = it.q ? Math.min(fs * 22.8, W * .96) : 0, qPad = fs * 1.15;
+    const maxW = it.q ? qW - 2*qPad : W * (it.mw || MAXW), lines = [], starts = [];   // starts = posição de cada linha no texto (para as cores por trecho)
     const text = f.upper ? it.text.toUpperCase() : it.text;
     let pos = 0; const ends = [];                     // ends = linha é a última do parágrafo (no justificado ela não estica)
     for (const para of text.split('\n')){
@@ -230,16 +237,23 @@
     // justificado: as linhas (menos a última de cada parágrafo) ocupam a coluna toda
     const jus = lines.map((l, i) => just && !ends[i] && l.trim().includes(' '));
     jus.forEach((j, i) => { if (j) widths[i] = colW; });
+    const base = (lh - (asc+desc))/2 + asc;
+    if (it.q){
+      const Q = { w:qW, hdr:fs * 2.5, padT:fs * .95, padB:fs * 1.15, r:fs * .8, hfs:fs * .8 };
+      Q.h = Q.hdr + Q.padT + lines.length * lh + Q.padB;
+      return { lines, starts, ends, jus, widths, fs, lh, boxW, colW:maxW, boxH:Q.h, mw, sq, bw, padX:qPad, padY:0, base, q:Q };
+    }
     return { lines, starts, ends, jus, widths, fs, lh, boxW, colW, boxH: lines.length * lh, mw, sq, bw,
-             padX: fs * (block ? .55 : .35), padY: fs * (block ? .42 : .12), base: (lh - (asc+desc))/2 + asc };
+             padX: fs * (block ? .55 : .35), padY: fs * (block ? .42 : .12), base };
   }
   // s = pixels reais por unidade lógica (sombras não seguem a transformação do canvas)
   function drawItem(c, it, px, py, rot, s){
     const f = FONTS[it.font] || FONTS.classico, L = layout(c, it), P = palette(it);
     const xFor = w => it.align === 'left' || it.align === 'justify' ? -L.colW/2 : it.align === 'right' ? L.colW/2 - w : -w/2;
-    const top = -L.boxH/2;
+    const Q = L.q, top = Q ? -Q.h/2 + Q.hdr + Q.padT : -L.boxH/2;
     c.save(); c.translate(px, py); c.rotate(rot);
-    if (P.bgc && L.lines.some(l => l.trim())){
+    if (Q) drawQCard(c, it, L, f, s);
+    else if (P.bgc && L.lines.some(l => l.trim())){
       c.beginPath();
       if (!it.shape || it.shape === 'linhas'){
         L.lines.forEach((ln,i) => { if (!ln.trim()) return; const w = L.widths[i];
@@ -247,9 +261,9 @@
       } else c.rect(-L.colW/2 - L.padX, top - L.padY, L.colW + 2*L.padX, L.boxH + 2*L.padY);
       c.fillStyle = paint(c, it, L, P.bgc); c.fill();
     }
-    c.fillStyle = paint(c, it, L, P.fill); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    const shade = !P.bgc && !flatText;   // no cartão "Post" o texto é chapado, sem sombra
-    const passes = f.glow ? [[it.color,.55],[it.color2 || it.color,.18]]
+    c.fillStyle = Q ? Q_TEXT : paint(c, it, L, P.fill); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const shade = !Q && !P.bgc && !flatText;   // no cartão "Post" o texto é chapado, sem sombra
+    const passes = Q ? [['transparent',0]] : f.glow ? [[it.color,.55],[it.color2 || it.color,.18]]
       : f.outline && !P.bgc ? [['rgba(0,0,0,.85)',.3],['rgba(0,0,0,.65)',.07]]   // legenda de vídeo: contorno escuro
       : (shade ? [['rgba(0,0,0,.38)',.12]] : [['transparent',0]]);
     const base = c.fillStyle, spans = it.spans?.length ? it.spans : null;
@@ -279,6 +293,26 @@
       });
     }
     c.restore();
+  }
+  // adesivo "Faça qualquer pergunta": cartão branco, faixa colorida em cima (cor do texto = cor da faixa) e o título nela
+  const Q_TEXT = '#262626', Q_HEAD = 'Faça qualquer pergunta', Q_BG = '#3a3a3c';
+  function drawQCard(c, it, L, f, s){
+    const Q = L.q, x0 = -Q.w/2, y0 = -Q.h/2;
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = L.fs * .7 * s; c.shadowOffsetY = L.fs * .12 * s;
+    c.fillStyle = '#ffffff'; c.beginPath(); rr(c, x0, y0, Q.w, Q.h, Q.r); c.fill();
+    c.shadowColor = 'transparent';
+    c.beginPath(); rr(c, x0, y0, Q.w, Q.h, Q.r); c.clip();
+    c.fillStyle = it.color; c.fillRect(x0, y0, Q.w, Q.hdr);
+    c.restore();
+    c.save();
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `500 ${Q.hfs}px ${POST_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = lum(hexToRgb(it.color)) > .6 ? Q_TEXT : '#ffffff';
+    c.fillText(it.qh || Q_HEAD, 0, y0 + Q.hdr/2, Q.w - 2*L.padX);
+    c.restore();
+    c.font = fontStr(f, L.fs);
+    if ('letterSpacing' in c) c.letterSpacing = (f.spacing * L.fs) + 'px';
   }
   function drawSelection(c, it, s){
     const L = layout(c, it), w = L.colW + 2*L.padX, h = L.boxH + 2*L.padY;
@@ -1314,6 +1348,25 @@
     sl.items.push(it); openEditor(it);
   }
   $('#addBtn').onclick = () => newText(0.5, 0.5);
+  // caixa de perguntas: adesivo com a pergunta e caixas de resposta (empilhadas embaixo do último texto)
+  function bottomOfTexts(sl){
+    let b = 0; for (const it of sl.items){ const L = layout(ctx, it); b = Math.max(b, it.y*H + (L.boxH/2 + L.padY) * Math.abs(Math.cos(it.rot))); }
+    return b;
+  }
+  $('#addQBtn').onclick = () => {
+    const sl = S(), it = { ...baseItem(), q:true, font:'leve', color:'#34373d', size:.036, align:'left', x:.5 };
+    it.text = ' '; const h = layout(ctx, it).boxH; it.text = '';
+    it.y = clamp((H * (H / W > 1.6 ? .085 : .06) + h/2) / H, .05, .5);
+    sl.items.push(it); openEditor(it);
+  };
+  $('#addABtn').onclick = () => {
+    const sl = S(), ref = [...sl.items].reverse().find(it => !it.q && it.bg);
+    const it = { ...baseItem(), font: ref?.font || 'mono', color: ref ? ref.color : '#000000', bg:1, shape: ref?.shape || 'bloco', align: ref?.align || 'center', size: ref?.size || .046, x:.5 };
+    it.text = 'Hg'; const L0 = layout(ctx, it), h = L0.boxH + 2*L0.padY; it.text = '';
+    const b = sl.items.length ? bottomOfTexts(sl) : H/2 - h/2;
+    it.y = clamp((b + (sl.items.some(x => x.q) && !ref ? H*.045 : H*.007) + h/2) / H, .05, .95);
+    sl.items.push(it); openEditor(it);
+  };
   $('#delTextBtn').onclick = () => { const l = selList(); if (l.length){ removeItems(l); undoAvisoItens(l.length); } };
 
   function hit(p){
@@ -1631,6 +1684,8 @@
     syncEditor();
   };
   $('#alignBtn').onclick = () => { const o = ['center','left','right','justify']; editing.align = o[(o.indexOf(editing.align)+1) % 4]; syncEditor(); };
+  $('#qhIn').addEventListener('input', e => { if (editing?.q){ editing.qh = e.target.value; render(); } });
+  $('#qhIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); ta.focus(); } });
   $('#bgBtn').onclick = () => { editing.bg = (editing.bg + 1) % 3; syncEditor(); };
   $('#shapeBtn').onclick = () => { editing.shape = SHAPES[(SHAPES.indexOf(editing.shape || 'linhas') + 1) % 3]; syncEditor(); };
   $('#size').oninput = e => { editing.size = +e.target.value; syncEditor(false); };
@@ -1662,7 +1717,7 @@
     if (it.spans){ it.spans = it.spans.map(z => ({ ...z, e: Math.min(z.e, it.text.length) })).filter(z => z.e > z.s); if (!it.spans.length) delete it.spans; }
     editorEl.classList.remove('open'); ta.blur(); fitEditorToViewport();
     if (!it.text.trim()) removeItem(it);
-    else lastStyle = { font:it.font, color:it.color, color2:it.color2, gdir:it.gdir || 'h', bg:it.bg, shape:it.shape || 'linhas', align:it.align };
+    else if (!it.q) lastStyle = { font:it.font, color:it.color, color2:it.color2, gdir:it.gdir || 'h', bg:it.bg, shape:it.shape || 'linhas', align:it.align };
     render();
   }
   function syncEditor(refocus = true){
@@ -1680,7 +1735,9 @@
     $('#alignBtn').innerHTML = alignSVG(it.align);
     $('#alignBtn').title = 'Alinhamento: ' + ({ center:'centralizado', left:'à esquerda', right:'à direita', justify:'justificado' }[it.align] || '') + ' (toque para trocar)';
     $('#bgBtn').firstElementChild.className = 'bgicon m' + it.bg;
-    $('#shapeBtn').hidden = !it.bg; $('#shapeBtn').innerHTML = shapeSVG(it.shape || 'linhas');
+    $('#shapeBtn').hidden = !it.bg || !!it.q; $('#shapeBtn').innerHTML = shapeSVG(it.shape || 'linhas');
+    $('#bgBtn').hidden = $('#gradBtn').hidden = !!it.q;
+    $('#qhRow').hidden = !it.q; if (it.q && document.activeElement !== $('#qhIn')) $('#qhIn').value = it.qh || Q_HEAD;
     $('#size').value = it.size;
     layoutTA(); render();
     if (refocus && !coarse) ta.focus();
@@ -1690,11 +1747,13 @@
     const it = editing; if (!it) return;
     const f = FONTS[it.font], k = cssScale, fs = it.size * W * k, fill = palette(it).fill[0];
     const L = layout(ctx, { ...it, text: ta.value });
-    const width = ta.value.trim() ? (L.colW + 2*L.padX) * k + 3 : (MAXW*W + 2*L.padX) * k;
+    const width = ta.value.trim() || it.q ? (L.colW + 2*L.padX) * k + 3 : (MAXW*W + 2*L.padX) * k;
     Object.assign(ta.style, {
       fontFamily: f.family, fontWeight: f.weight, fontStyle: f.style || 'normal', fontSize: fs + 'px', lineHeight: (fs*f.lh) + 'px',
       letterSpacing: (f.spacing*fs) + 'px', textTransform: f.upper ? 'uppercase' : 'none', textAlign: it.align,
-      padding: `${L.padY*k}px ${L.padX*k}px`, width: width + 'px', caretColor: fill,
+      // no adesivo de pergunta, o texto começa embaixo da faixa do título
+      padding: L.q ? `${(L.q.hdr + L.q.padT)*k}px ${L.padX*k}px ${L.q.padB*k}px` : `${L.padY*k}px ${L.padX*k}px`,
+      width: width + 'px', caretColor: L.q ? Q_TEXT : fill,
     });
     ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
   }
@@ -1718,7 +1777,7 @@
   // ================= roteiro: leitura =================
   const H1 = /^\s*#{1,6}\s*(.*)$/;
   const H2 = /^\s*(?:story|stories|slide|tela|card|cena)\s*\d+\s*(?:[:.)\-–—]\s*(.*))?$/i;
-  const OPT_RE = /\b(modelo|fundo|fonte|cores|cor|degrade|caixa|forma|formato|estilo|alinhamento|alinhar|posicao|tamanho|imagem|foto|destaque|realce)\s*[:=]/g;
+  const OPT_RE = /\b(modelo|pergunta|fundo|fonte|cores|cor|degrade|caixa|forma|formato|estilo|alinhamento|alinhar|posicao|tamanho|imagem|foto|destaque|realce)\s*[:=]/g;
   const OPT_KEY = { cores:'cor', degrade:'cor', estilo:'caixa', formato:'forma', alinhamento:'alinhar', foto:'imagem', realce:'destaque' };
 
   function colorOf(v){
@@ -1824,9 +1883,11 @@
     if (o.fonte){
       const k = norm(o.fonte).replace(/[^a-z]/g, '');
       const map = { classico:'classico', classic:'classico', leve:'leve', fina:'leve', simples:'simples', normal:'simples', regular:'simples', grotesca:'grotesca', grotesk:'grotesca', jakarta:'grotesca', serifa:'serifa', serif:'serifa', elegante:'serifa',
-                    moderno:'moderno', modern:'moderno', neon:'neon', maquina:'maquina', maquinadeescrever:'maquina', typewriter:'maquina', forte:'forte', strong:'forte' };
+                    moderno:'moderno', modern:'moderno', neon:'neon', maquina:'maquina', maquinadeescrever:'maquina', typewriter:'maquina', forte:'forte', strong:'forte',
+                    maquinalisa:'mono', mono:'mono', courier:'mono', datilografia:'mono' };
       if (map[k]) it.font = map[k];
     }
+    if (o.pergunta && it.q && !NO_Q.test(norm(o.pergunta))) it.qh = o.pergunta.trim();
     if (o.cor){ const cs = colorsOf(o.cor); if (cs[0]){ it.color = cs[0]; it.color2 = cs[1] || null; } }
     if (o.caixa){ const v = norm(o.caixa); it.bg = /transl|transp|vidro|semi/.test(v) ? 2 : /solid|cheia|preench|sim/.test(v) ? 1 : 0; }
     if (o.forma){ const v = norm(o.forma); it.shape = /faixa|larg|inteir/.test(v) ? 'faixa' : /bloco|ret|quadr/.test(v) ? 'bloco' : 'linhas'; }
@@ -1841,6 +1902,21 @@
       it._pos = !isNaN(n) ? clamp(n > 1 ? n/100 : n, .05, .95)
         : /topo|cima|alto|superior/.test(v) ? .2 : /base|baixo|rodape|inferior/.test(v) ? .8 : .5;
     }
+  }
+  const NO_Q = /^(nao|sem|nenhum|off|false)\b/;
+  // caixa de perguntas: o adesivo no alto e as caixas de resposta logo abaixo, uma colada na outra; diminui a letra se não couber
+  function stackQ(sl){
+    withDims(sl, () => {
+      const q = sl.items.find(it => it.q), ans = sl.items.filter(it => !it.q && it._pos == null);
+      const hOf = it => { const L = layout(ctx, it); return L.boxH + 2*L.padY; };
+      const top = H * (H / W > 1.6 ? .085 : .06), qGap = H * .06, gap = H * .007, bottom = H * .94;
+      const total = () => (q ? hOf(q) + qGap : 0) + ans.reduce((a, it) => a + hOf(it), 0) + gap * Math.max(0, ans.length - 1);
+      for (let n = 0; n < 30 && top + total() > bottom; n++) sl.items.forEach(it => it.size = Math.max(.02, it.size * .95));
+      let y = top;
+      if (q){ const h = hOf(q); q.y = (y + h/2) / H; y += h + qGap; }
+      ans.forEach(it => { const h = hOf(it); it.y = (y + h/2) / H; y += h + gap; });
+      sl.items.forEach(it => { if (it._pos != null) it.y = it._pos; delete it._pos; });
+    });
   }
   // empilha os textos sem posição definida (no centro, no topo ou na base)
   function stack(sl, place = 'center', gapK = .025){
@@ -1866,24 +1942,30 @@
     const wasSign = sl.sign; sl.sign = !!T.sign;
     if (T.sign && !wasSign && !sl.img) sl.bg = cardThemeDark ? '#000000' : '#ffffff';
     if (!T.sign && wasSign && sl.bg === '#ffffff') sl.bg = '#000000';
+    // caixa de perguntas sem foto: fundo cinza, senão as caixas pretas somem no preto
+    if (T.q && !sl.img && sl.bg === '#000000') sl.bg = Q_BG; else if (!T.q && sl.bg === Q_BG) sl.bg = '#000000';
     const bgL = sl.img ? 0.25 : lum(hexToRgb(sl.bg));
+    // caixa de perguntas: o 1º texto vira o adesivo (a não ser que o roteiro diga [pergunta: não])
+    const withQ = T.q && sl.items.length && !NO_Q.test(norm(sl.items[0].src?.pergunta || ''));
     sl.items.forEach((it, i) => {
-      const st = T[roleOf(sl.items, i)];
+      const isQ = withQ && i === 0;
+      const st = T.q ? (isQ ? T.title : T.body) : T[roleOf(sl.items, i)];
       Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
-                          align:st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
+                          align:isQ ? 'left' : st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
+      if (isQ) it.q = true; else { delete it.q; delete it.qh; }
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
       if (T.cover){   // capa e páginas: degradê de branco para roxo ao longo da coluna (no lugar de trechos coloridos)
         Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' }); if (!isCover) it.font = T.body.font;
         if (it.spans) { it.spans = it.spans.filter(z => z.b).map(({ c, ...z }) => z); if (!it.spans.length) delete it.spans; }
       }
-      if (!it.bg && !it.color2){   // contraste com o fundo do story
+      if (!it.bg && !it.color2 && !it.q){   // contraste com o fundo do story
         const l = lum(hexToRgb(it.color));
         if (l > .6 && bgL > .6) it.color = '#000000'; else if (l < .35 && bgL < .35) it.color = '#ffffff';
       }
       if (it.src) applyOpts(it, it.src);
     });
-    stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
+    if (T.q) stackQ(sl); else stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
     if (T.cover) withDims(sl, () => {   // todos os blocos começam na mesma margem esquerda
       const m = isCover ? .1 : .115;
       sl.items.forEach(it => { const L = layout(ctx, it); it.x = (m * W + L.colW / 2) / W; });
@@ -1898,6 +1980,7 @@
     if (rev) inferRevRoles(sl);
     const txt = postTheme(sl).text;
     sl.items.forEach((it, i) => {
+      delete it.q; delete it.qh;
       const st = T[roleOf(sl.items, i)];
       if (rev) styleRevItem(sl, it);
       else { Object.assign(it, { font:st.font, color:txt, color2:null, gdir:'h', bg:0, shape:'linhas', align:st.align || 'left', size:sizeFor(st.size, it.text), rot:0, x:.5 }); delete it.mw; }
@@ -1922,6 +2005,7 @@
     if (sl.img && !sl.panels.some(q => q.img)){ sl.panels[0] = { img:sl.img, x:0, y:0, s:1 }; sl.img = null; sl.blur = null; }   // a foto do story vai para o 1º quadro
     sl.look = 'trio'; sl.np = n; sl.fade = !!T.fade;
     sl.items.forEach((it, i) => {
+      delete it.q; delete it.qh;
       Object.assign(it, { font:T.body.font, color:T.body.color, color2:null, gdir:'h', bg:0, shape:'linhas', align:'center', size:T.body.size, rot:0, x:.5 });
       delete it.mw; delete it.role; delete it.rkeep;
       if (it.band == null || it.band >= n) it.band = Math.min(i, n - 1);
@@ -1971,6 +2055,39 @@
 
   // ================= exemplos de roteiro =================
   const EXAMPLES = [
+    { name:'Respondendo seguidores', tpl:'pergunta', text:
+`[modelo: caixa de perguntas]
+
+# Story 1
+Treino de força todo dia? Ou não? Para o Jiu-jitsu?
+
+Se o intuito é melhorar no jiu não
+
+A sua modalidade principal sempre tem que predominar sua semana.
+
+2-3x na semana já tá excelente pra sua preparação física. Me manda uma mensagem que tenho uma estrutura de 3 dias que dá pra você usar
+
+# Story 2
+Eu treino muay thai 2 vezes na semana, consigo conciliar com apenas 3 treinos na semana?
+
+Com certeza
+
+Um treino de 3x na semana bem feito vale muito mais do que 5x onde você não se recupera ou não mantém bem na rotina
+
+Exemplo:
+
+[cor: branco]
+*Full body + capacidade de trabalho*
+1 agacho, 1 empurrada, 1 puxada, 1 hinge
+
+[cor: branco]
+Capacidade de trabalho você pode fazer algum circuito com intensidade alta (circuito de strongman, chipper, emom…)
+
+[cor: branco]
+*Superiores + intervalados*
+
+[cor: branco]
+*Sprints + inferiores*`},
     { name:'Frases com destaque colorido', tpl:'destaque', text:
 `[modelo: destaque]
 
@@ -2364,6 +2481,10 @@ Manda pra quem precisa ver isso` },
       } else if (T.cover){   // capa tech: foto + título com trecho roxo + subtítulo
         sl.img = sampleImg; sl.look = 'capa';
         sl.items = ['Uma ideia forte *muda tudo.*', 'E o mais curioso é *o que vem depois.*'].map(t => { const mk = takeMarks(t); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, c:T.accent })) }; });
+      } else if (T.q){
+        sl.img = sampleImg;
+        sl.items = ['Treino de força todo dia? Ou não?', 'Com certeza', 'Um treino de 3x na semana bem feito vale mais do que 5x sem recuperar.']
+          .map(text => ({ ...baseItem(), text }));
       } else if (T.trio){
         sl.items = Array.from({ length:T.np || 3 }, () => { const mk = takeMarks('Uma frase curta *em cada foto.*'); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, b:true })) }; });
       } else if (T.look === 'revista'){
@@ -2590,8 +2711,8 @@ REGRAS DO FORMATO
 1. A primeira linha é sempre "[modelo: ${key}]".
 2. Cada story começa com uma linha "# Story N".
 3. Logo abaixo do "# Story N", coloque "[imagem: ...]" com a sugestão da foto daquele story (e, se quiser, "| fundo: cor" para a cor de fundo quando não houver foto).
-4. Dentro de um story, cada bloco de texto é separado por UMA linha em branco. Um bloco pode ter mais de uma linha. Use no máximo 3 blocos por story.
-5. O primeiro bloco curto de cada story vira título automaticamente; os demais viram texto de apoio.
+4. Dentro de um story, cada bloco de texto é separado por UMA linha em branco. Um bloco pode ter mais de uma linha. Use no máximo ${T.q ? 7 : 3} blocos por story.
+5. ${T.q ? 'O primeiro bloco de cada story é a PERGUNTA de um seguidor (vai no adesivo "Faça qualquer pergunta"; até ~120 caracteres, escrita como um seguidor escreveria). Os blocos seguintes são a resposta, em frases curtas e diretas, cada uma na sua caixa. Para um bloco em caixa branca, coloque [cor: branco] na linha de cima dele' : 'O primeiro bloco curto de cada story vira título automaticamente; os demais viram texto de apoio'}.
 6. Opcional: para destacar um bloco, coloque logo acima dele uma linha entre colchetes com opções separadas por "|", por exemplo [cor: amarelo | tamanho: grande]. Opções permitidas:
    - fonte: clássico, leve, serifa, moderno, neon, máquina, forte
    - cor: branco, preto, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa, marrom, cinza, dourado, ou #RRGGBB. Degradê: duas cores com ">" (ex.: rosa > laranja)
