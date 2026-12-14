@@ -886,7 +886,7 @@
     const set = (id, val) => { const el = $(id); if (document.activeElement !== el) el.value = val; };
     set('#vdStart', v.start || 0); set('#vdEnd', v.end > 0 ? v.end : ''); set('#vdVol', Math.round(v.vol * 100)); $('#vdVolV').textContent = Math.round(v.vol * 100) + '%';
     $('#vdClip').checked = !!v.clip;
-    $('#vdInfo').textContent = `Trecho: ${fmtSec(v.start || 0)} → ${fmtSec(vidEnd(v))} s (${fmtSec(vidLen(v))} s)`;
+    $('#vdInfo').textContent = `Trecho: ${fmtSec(v.start || 0)} → ${fmtSec(vidEnd(v))} s (${fmtSec(vidLen(v))} s)` + (v.noAudio ? ' · 🔇 sem som' : '');
   }
   // primeiro quadro do trecho como imagem (serve de miniatura, de foto no editor e de reserva)
   function grabPoster(url, t){
@@ -926,7 +926,7 @@
         if (isTrio(sl)){ URL.revokeObjectURL(url); toast('Este modelo usa fotos empilhadas; escolha um story normal para o vídeo.'); break; }
         setPhoto(sl, im);
         sl.vid = { file:f, url, name:f.name, dur, start:0, end:0, vol:1, clip: files.length > 1 };
-        i++; ok++;
+        probeVidAudio(sl.vid); i++; ok++;
       } catch { URL.revokeObjectURL(url); toast(`Não consegui abrir "${f.name}". Tente MP4 (H.264) ou WebM.`); }
     }
     if (!ok) return;
@@ -2779,8 +2779,18 @@ REGRAS DO FORMATO
     if (S.vbufs) return; S.vbufs = new Map();
     for (const sl of S.list) if (sl.vid && sl.vid.vol > 0 && !S.vbufs.has(sl.vid)){
       onStatus && onStatus();
-      try { S.vbufs.set(sl.vid, await actx.decodeAudioData(await sl.vid.file.arrayBuffer())); } catch { S.vbufs.set(sl.vid, null); }
+      try { S.vbufs.set(sl.vid, await actx.decodeAudioData(await sl.vid.file.arrayBuffer())); sl.vid.noAudio = false; }
+      catch { S.vbufs.set(sl.vid, null); sl.vid.noAudio = true; toast(`Não achei som em "${sl.vid.name}" (o arquivo não tem áudio ou o navegador não conseguiu ler).`, 5000); }
     }
+  }
+  // confere em segundo plano se o vídeo carregado tem som, para avisar logo
+  async function probeVidAudio(vid){
+    if (vid.file.size > 200 * 1048576){ return; }
+    let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); await ctx.decodeAudioData(await vid.file.arrayBuffer()); vid.noAudio = false; }
+    catch { vid.noAudio = true; }
+    finally { try { ctx && ctx.close(); } catch {} }
+    if (slides.some(sl => sl.vid === vid)) syncVidUI(S());
+    if (vid.noAudio) toast(`"${vid.name}" não tem som (ou o navegador não conseguiu ler o áudio). O vídeo toca mudo.`, 6000);
   }
   const stopNodes = nodes => nodes.forEach(n => { try { n.stop(); } catch {} });
   // agenda música + som dos vídeos a partir do instante tp da linha do tempo; t0 = relógio do AudioContext em que tp toca
