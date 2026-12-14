@@ -910,21 +910,32 @@
       el.src = url;
     });
   }
-  async function putVideo(file, si){
-    if (!file || !(file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name))){ toast('Escolha um arquivo de vídeo (MP4, MOV ou WebM).'); return; }
-    const url = URL.createObjectURL(file);
-    try {
-      const { im, dur } = await grabPoster(url, 0.05);
-      const sl = slides[si]; if (!sl) return;
-      if (isTrio(sl)){ toast('Este modelo usa fotos empilhadas; escolha um story normal para o vídeo.'); URL.revokeObjectURL(url); return; }
-      setPhoto(sl, im);
-      sl.vid = { file, url, name:file.name, dur, start:0, end:0, vol:1, clip:false };
-      buildStrip(); fit(); toast('Vídeo colocado. Ele toca no vídeo exportado (use ▶ Prévia em 🎬 Vídeo para ver).');
-    } catch { URL.revokeObjectURL(url); toast('Não consegui abrir esse vídeo. Tente MP4 (H.264) ou WebM.'); }
+  const isVideoFile = f => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+  // vários vídeos de uma vez: entram em ordem (um por story, a partir do atual) e viram clipes; um só vira fundo do story
+  async function putVideos(fileList, start){
+    const files = [...fileList].filter(isVideoFile).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
+    if (!files.length){ toast('Escolha arquivos de vídeo (MP4, MOV ou WebM).'); return; }
+    let i = start, ok = 0;
+    for (const f of files){
+      toast(files.length > 1 ? `Lendo vídeo ${ok + 1} de ${files.length}…` : 'Lendo o vídeo…', 60000);
+      const url = URL.createObjectURL(f);
+      try {
+        const { im, dur } = await grabPoster(url, 0.05);
+        while (slides.length <= i) slides.push(newSlide(slides[slides.length-1].bg));
+        const sl = slides[i];
+        if (isTrio(sl)){ URL.revokeObjectURL(url); toast('Este modelo usa fotos empilhadas; escolha um story normal para o vídeo.'); break; }
+        setPhoto(sl, im);
+        sl.vid = { file:f, url, name:f.name, dur, start:0, end:0, vol:1, clip: files.length > 1 };
+        i++; ok++;
+      } catch { URL.revokeObjectURL(url); toast(`Não consegui abrir "${f.name}". Tente MP4 (H.264) ou WebM.`); }
+    }
+    if (!ok) return;
+    buildStrip(); fit();
+    toast(ok > 1 ? `${ok} vídeos colocados nos stories ${start + 1} a ${start + ok} (como clipes). Veja em 🎬 Vídeo → trilha.` : 'Vídeo colocado. Veja em 🎬 Vídeo → trilha (▶ Prévia).');
   }
   const fileVid = $('#fileVid');
   $('#slideVideoBtn').onclick = () => fileVid.click();
-  fileVid.onchange = () => { const f = fileVid.files[0]; fileVid.value = ''; if (f) putVideo(f, cur); };
+  fileVid.onchange = () => { const fl = [...fileVid.files]; fileVid.value = ''; if (fl.length) putVideos(fl, cur); };
   const vidSet = fn => { const sl = S(); if (!sl.vid) return; fn(sl.vid, sl); render(); syncVidUI(sl); };
   $('#vdStart').oninput = e => vidSet(v => { v.start = clamp(+e.target.value || 0, 0, Math.max(0, v.dur - 0.3)); });
   $('#vdEnd').oninput = e => vidSet(v => { v.end = +e.target.value > 0 ? +e.target.value : 0; });
@@ -1033,7 +1044,9 @@
     e.preventDefault(); if (!e.dataTransfer?.files?.length) return;
     // uma foto solta em cima de um quadro vai para ele; várias entram em ordem a partir do primeiro vazio
     if (isTrio(S()) && e.target === canvas && e.dataTransfer.files.length === 1) panelTarget = panelAt(S(), lp(e).y);
-    putImages(e.dataTransfer.files, cur);
+    const dv = [...e.dataTransfer.files].filter(isVideoFile), di = [...e.dataTransfer.files].filter(f => !isVideoFile(f));
+    if (dv.length) putVideos(dv, cur);
+    if (di.length) putImages(di, cur);
   });
   addEventListener('paste', e => {
     if (editing || $('.modal.open') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -1316,10 +1329,9 @@
     }
     if ($('.modal.open')){
       if (e.key === 'Escape') closeModals();
-      // espaço no vídeo: ouvir/parar o trecho da música (ou a prévia, se ela estiver tocando; sem música, inicia a prévia)
-      else if (e.key === ' ' && $('#videoModal.open') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !(vjob && !vjob.preview)){
-        e.preventDefault(); document.activeElement?.blur?.();
-        if (vjob) vjob.cancel(); else if (audio.buf) $('#aPlay').click(); else startPreview();
+      // espaço no vídeo: toca/pausa a prévia na trilha
+      else if (e.key === ' ' && $('#videoModal.open') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !vjob){
+        e.preventDefault(); document.activeElement?.blur?.(); plToggle();
       }
       return;
     }
@@ -1354,8 +1366,8 @@
   // Uma "foto" do projeto é guardada sempre que algo muda e a tela fica parada (sem dedo/mouse pressionado e fora do modo de edição).
   const hist = []; let hIdx = -1, commitT, imgSeq = 0;
   const imgId = im => im ? (im._hid ||= ++imgSeq) : 0;
-  function snap(){ return { format, cur, logo: logo ? { ...logo } : null, slides: slides.map(s => ({ img:s.img, vid:s.vid ? { ...s.vid } : null, bg:s.bg, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) })) }; }
-  const keyOf = st => JSON.stringify([st.format, st.logo ? [imgId(st.logo.img), st.logo.x, st.logo.y, st.logo.size, st.logo.opacity] : 0, st.slides.map(s => [imgId(s.img), s.vid ? [s.vid.url, s.vid.start, s.vid.end, s.vid.vol, s.vid.clip] : 0, s.bg, s.note, s.ph, s.blurBg, s.card, s.cardImg, s.sign, s.look, s.np, s.fade, (s.panels || []).map(q => [imgId(q.img), q.x, q.y, q.s]), s.items])]);
+  function snap(){ return { format, cur, logo: logo ? { ...logo } : null, slides: slides.map(s => ({ img:s.img, vid:s.vid ? { ...s.vid } : null, dur:s.dur || 0, bg:s.bg, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) })) }; }
+  const keyOf = st => JSON.stringify([st.format, st.logo ? [imgId(st.logo.img), st.logo.x, st.logo.y, st.logo.size, st.logo.opacity] : 0, st.slides.map(s => [imgId(s.img), s.dur || 0, s.vid ? [s.vid.url, s.vid.start, s.vid.end, s.vid.vol, s.vid.clip] : 0, s.bg, s.note, s.ph, s.blurBg, s.card, s.cardImg, s.sign, s.look, s.np, s.fade, (s.panels || []).map(q => [imgId(q.img), q.x, q.y, q.s]), s.items])]);
   function commit(){
     if (editing || ptrs.size) return;
     const st = snap(), k = keyOf(st);
@@ -1368,7 +1380,7 @@
   const checkpoint = () => { clearTimeout(commitT); commit(); };   // guarda o estado de agora antes de uma exclusão, para o "Desfazer" voltar exatamente a ele
   function applySnap(st, at){
     format = st.format; logo = st.logo ? { ...st.logo } : null; syncLogoUI();
-    slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, vid:s.vid ? { ...s.vid } : null, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
+    slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, vid:s.vid ? { ...s.vid } : null, dur:s.dur || 0, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
     cur = clamp(at, 0, slides.length - 1); selected = null; $('#format').value = format;
     exitPick(); buildStrip(); fit();
   }
@@ -2121,7 +2133,7 @@ Manda pra quem precisa ver isso` },
 
   // ================= janelas =================
   function openModal(id){ closeModals(); $(id).classList.add('open'); }
-  function closeModals(){ if (vjob) vjob.cancel(); stopAudioPreview();$$('.modal').forEach(m => m.classList.remove('open')); }
+  function closeModals(){ if (vjob) vjob.cancel(); stopAudioPreview(); plStop();$$('.modal').forEach(m => m.classList.remove('open')); }
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.hasAttribute('data-close')) closeModals(); }));
   const tplOptions = () => Object.entries(TEMPLATES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
   // exemplos agrupados (stories / feed / avançado), na mesma ordem do banco de estilos
@@ -2459,7 +2471,7 @@ REGRAS DO FORMATO
 
   // ---- áudio de fundo ----
   // cada carrossel tem a sua música e o seu trecho (p.audio); `audio` aponta para a que está na tela
-  const newAudio = () => ({ buf: null, name: '', url: null, el: null, peaks: null, start: 0, end: 0 });
+  const newAudio = () => ({ buf: null, name: '', url: null, el: null, peaks: null, start: 0, end: 0, at: 0 });
   const audioOf = p => p.audio || (p.audio = newAudio());
   let audio = newAudio();
   const fmtTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -2575,7 +2587,7 @@ REGRAS DO FORMATO
     projects.forEach(p => {
       const A = audioOf(p); if (A === audio) return;
       if (A.url && A.url !== audio.url && !sharedUrl(A)) URL.revokeObjectURL(A.url);
-      Object.assign(A, { buf: audio.buf, name: audio.name, url: audio.url, peaks: audio.peaks, start: audio.start, end: audio.end }); hookAudioEl(A);
+      Object.assign(A, { buf: audio.buf, name: audio.name, url: audio.url, peaks: audio.peaks, start: audio.start, end: audio.end, at: audio.at }); hookAudioEl(A);
     });
     fillAudioFor(); updateVideoInfo(); toast('Música e trecho aplicados a todos os carrosséis.');
   };
@@ -2600,7 +2612,7 @@ REGRAS DO FORMATO
   // vídeos carregados: trecho usado (início/fim em s) e duração do clipe
   const vidEnd = v => v.end > 0 ? clamp(v.end, (v.start || 0) + 0.3, v.dur) : v.dur;
   const vidLen = v => Math.max(0.3, vidEnd(v) - (v.start || 0));
-  const slideDur = (sl, T) => sl.vid && sl.vid.clip ? vidLen(sl.vid) : T;
+  const slideDur = (sl, T) => sl.vid && sl.vid.clip ? vidLen(sl.vid) : sl.dur > 0 ? sl.dur : T;
   // linha do tempo: cada story fica `d` s e faz a transição de F s para o próximo (com D, repete do começo até completar)
   function vPlan(list, T, F, D){
     const n = list.length, slots = []; let st = 0;
@@ -2619,8 +2631,8 @@ REGRAS DO FORMATO
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
     const fit = !!(A.buf && $('#aFit').checked && !D), n = cnt ?? vList().length;
     if (fit && n){
-      const clips = lst ? lst.filter(sl => sl.vid && sl.vid.clip) : [], free = n - clips.length;
-      if (free > 0) T = Math.max(1, (aLen(A) - (n - 1)*F - clips.reduce((a, sl) => a + vidLen(sl.vid), 0)) / free);
+      const fixed = lst ? lst.filter(sl => (sl.vid && sl.vid.clip) || sl.dur > 0) : [], free = n - fixed.length;
+      if (free > 0) T = Math.max(1, (aLen(A) - (n - 1)*F - fixed.reduce((a, sl) => a + slideDur(sl, 0), 0)) / free);
     }
     return { type, T, F, q: +$('#vQ').value, fit, D };
   };
@@ -2640,7 +2652,7 @@ REGRAS DO FORMATO
     $('#vGo').disabled = !mime || !list.length;
   }
   function updateVideoInfo(){
-    readAudioInputs();
+    readAudioInputs(); plDirty();
     const hold = $('#vHold'), D0 = parseDur($('#vDur').value), willFit = !!(audio.buf && $('#aFit').checked && !D0);
     $('#aFit').disabled = !!D0;
     if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
@@ -2676,7 +2688,9 @@ REGRAS DO FORMATO
     $('#vScope').checked = !vBatch && pickMode && picked.size > 0;
     $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vBar').style.width = '0'; $('#vStatus').textContent = '';
+    PL.t = 0; PL.dirty = true; $('#vPrev').textContent = '▶ Prévia';
     updateVideoInfo();
+    renderTimeline();
     // prévia: primeiro story
     syncProj();
     const first = vBatch ? projects[0] : null, list = vBatch ? first.slides : vList();
@@ -2690,20 +2704,11 @@ REGRAS DO FORMATO
   $('#videoBtn').onclick = () => openVideo();
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
-  async function makeVideo(opts = {}){
-    const prev = !!opts.preview;   // prévia: só toca na tela (com o som), sem gravar nem baixar
-    const list = opts.list || vList(), A = opts.audio || audio;
-    const hasVidSound = list.some(sl => sl.vid && sl.vid.vol > 0);
-    const mime = prev ? 'preview' : vidMime(!!A.buf || hasVidSound); if (!mime || !list.length) return null;
-    const { type, T, F, q: q0, D } = vParams(list.length, A, list), q = prev ? 540 : q0, n = list.length, pre = opts.prefix || '';
-    const { slots, total } = vPlan(list, T, F, D);
-    $('#vGo').hidden = $('#vPrev').hidden = true; $('#vCancel').hidden = false; $('#vCancel').textContent = prev ? '⏹ Parar prévia' : 'Cancelar'; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
-    $('#vStatus').textContent = pre + 'Preparando os stories…';
+  // ---- sessão: linha do tempo pronta para desenhar (quadros dos stories + <video> dos stories com vídeo) ----
+  async function buildSession(list, proj, q, prm){
+    const { type, T, F, D } = prm, { slots, total } = vPlan(list, T, F, D);
     await document.fonts.ready;
-    const { VW, VH, frames } = inProject(opts.proj, () => { const [VW, VH] = videoDims(q); return { VW, VH, frames: list.map(sl => slideFrame(sl, VW, VH)) }; });
-    vidCanvas.width = VW; vidCanvas.height = VH;
-    const x = vidCanvas.getContext('2d');
-    // stories com vídeo: o quadro é redesenhado a cada tick com o frame atual do vídeo
+    const { VW, VH, frames } = inProject(proj, () => { const [VW, VH] = videoDims(q); return { VW, VH, frames: list.map(sl => slideFrame(sl, VW, VH)) }; });
     const vstate = new Map(), liveCv = new Map();
     const slotVid = j => list[slots[j].k].vid;
     const vElOf = j => {
@@ -2712,7 +2717,7 @@ REGRAS DO FORMATO
       const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = v.url; el.currentTime = v.start || 0;
       st = { el, started:false }; vstate.set(j, st); return st;
     };
-    const vidAt = (j, t) => {   // posição do vídeo no instante t da gravação
+    const vidAt = (j, t) => {   // posição do vídeo no instante t
       const v = slotVid(j), rel = Math.max(0, t - slots[j].st), len = vidLen(v);
       return (v.start || 0) + (v.clip ? Math.min(rel, len - 0.05) : rel % len);
     };
@@ -2721,92 +2726,135 @@ REGRAS DO FORMATO
       if (!st || st.el.readyState < 2) return frames[k];
       let c = liveCv.get(k); if (!c){ c = document.createElement('canvas'); c.width = VW; c.height = VH; liveCv.set(k, c); }
       const si = sl.img, sb = sl.blur;
-      try { sl.img = st.el; sl.blur = null; inProject(opts.proj, () => slideFrame(sl, VW, VH, c)); } finally { sl.img = si; sl.blur = sb; }
+      try { sl.img = st.el; sl.blur = null; inProject(proj, () => slideFrame(sl, VW, VH, c)); } finally { sl.img = si; sl.blur = sb; }
       return c;
     };
     const frameOf = j => slotVid(j) ? liveFrame(j) : frames[slots[j].k];
-    // liga/desliga os <video> perto do momento de cada story e mantém o sincronismo
-    const tickVideos = t => {
-      let cj = 0; slots.forEach((sl, j) => { if (sl.st <= t) cj = j; });
-      for (let j = Math.max(0, cj - 1); j <= Math.min(slots.length - 1, cj + 2); j++){
-        const v = slotVid(j); if (!v) continue;
-        const st = vElOf(j), el = st.el;
-        if (t >= slots[j].st && t < slots[j].st + slots[j].d + F + 0.1){
-          const want = vidAt(j, t), end = vidEnd(v);
-          if (!st.started){ el.currentTime = want; st.started = true; }
-          if (v.clip && want >= end - 0.06) el.pause();
-          else { if (el.paused) el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.4) el.currentTime = want; }
+    const curSlot = t => { let cj = 0; slots.forEach((sl, j) => { if (sl.st <= t) cj = j; }); return cj; };
+    const S = {
+      list, proj, slots, total, F, type, VW, VH, frames, vbufs:null,
+      // durante a reprodução: liga os <video> perto do momento de cada story e mantém o sincronismo
+      tickVideos(t){
+        const cj = curSlot(t);
+        for (let j = Math.max(0, cj - 1); j <= Math.min(slots.length - 1, cj + 2); j++){
+          const v = slotVid(j); if (!v) continue;
+          const st = vElOf(j), el = st.el;
+          if (t >= slots[j].st && t < slots[j].st + slots[j].d + F + 0.1){
+            const want = vidAt(j, t), end = vidEnd(v);
+            if (!st.started){ el.currentTime = want; st.started = true; }
+            if (v.clip && want >= end - 0.06) el.pause();
+            else { if (el.paused) el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.4) el.currentTime = want; }
+          }
         }
-      }
-      for (const [j, st] of vstate) if (j < cj - 1){ st.el.pause(); st.el.removeAttribute('src'); st.el.load(); vstate.delete(j); }
+        for (const [j, st] of vstate) if (j < cj - 1){ st.el.pause(); st.el.removeAttribute('src'); st.el.load(); vstate.delete(j); }
+      },
+      pauseVideos(){ vstate.forEach(st => { st.el.pause(); st.started = false; }); },
+      // parado: posiciona os vídeos do instante t e chama again() quando o quadro estiver pronto
+      seekVideos(t, again){
+        const cj = curSlot(t);
+        for (let j = Math.max(0, cj - 1); j <= Math.min(slots.length - 1, cj + 1); j++){
+          if (!slotVid(j)) continue; const st = vElOf(j); st.started = false; st.el.pause();
+          const want = vidAt(j, t); if (Math.abs(st.el.currentTime - want) > 0.03){ st.el.addEventListener('seeked', again, { once:true }); st.el.currentTime = want; }
+        }
+      },
+      paintTo(x, t){
+        const j = curSlot(t), sl = slots[j], pos = t - sl.st, last = j === slots.length - 1;
+        x.globalAlpha = 1;
+        if (last || pos < sl.d || !F){ x.drawImage(frameOf(j), 0, 0); return sl.k; }
+        const a = (pos - sl.d) / F, e = a*a*(3 - 2*a), fa = frameOf(j), fb = frameOf(j + 1);   // suavizado
+        if (type === 'black'){
+          x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
+          x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? fa : fb, 0, 0);
+        } else { x.drawImage(fa, 0, 0); x.globalAlpha = e; x.drawImage(fb, 0, 0); }
+        x.globalAlpha = 1; return sl.k;
+      },
+      dispose(){ vstate.forEach(st => { st.el.pause(); st.el.removeAttribute('src'); st.el.load(); }); vstate.clear(); },
+      // espera o primeiro vídeo carregar (para o primeiro quadro não sair em branco)
+      async ready(){ const st = slots.length && slotVid(0) && vElOf(0); if (st) await Promise.race([new Promise(r => { if (st.el.readyState >= 2) r(); else st.el.addEventListener('loadeddata', r, { once:true }); }), new Promise(r => setTimeout(r, 4000))]); }
     };
-    const pauseVideos = () => vstate.forEach(st => st.el.pause());
-    const paintAt = t => {
-      let j = 0; for (let m = 0; m < slots.length; m++) if (slots[m].st <= t) j = m;
-      const sl = slots[j], pos = t - sl.st, last = j === slots.length - 1;
-      x.globalAlpha = 1;
-      if (last || pos < sl.d || !F){ x.drawImage(frameOf(j), 0, 0); return sl.k; }
-      const a = (pos - sl.d) / F, e = a*a*(3 - 2*a), fa = frameOf(j), fb = frameOf(j + 1);   // suavizado
-      if (type === 'black'){
-        x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
-        x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? fa : fb, 0, 0);
-      } else { x.drawImage(fa, 0, 0); x.globalAlpha = e; x.drawImage(fb, 0, 0); }
-      x.globalAlpha = 1; return sl.k;
-    };
-    // prepara os primeiros vídeos (carrega e posiciona) antes de começar
-    for (let j = 0; j < Math.min(slots.length, 3); j++){
-      const st = slotVid(j) && vElOf(j);
-      if (st && j === 0) await Promise.race([new Promise(r => { if (st.el.readyState >= 2) r(); else st.el.addEventListener('loadeddata', r, { once:true }); }), new Promise(r => setTimeout(r, 4000))]);
+    return S;
+  }
+  // decodifica o som dos vídeos dos stories (uma vez por sessão)
+  async function ensureVbufs(S, actx, onStatus){
+    if (S.vbufs) return; S.vbufs = new Map();
+    for (const sl of S.list) if (sl.vid && sl.vid.vol > 0 && !S.vbufs.has(sl.vid)){
+      onStatus && onStatus();
+      try { S.vbufs.set(sl.vid, await actx.decodeAudioData(await sl.vid.file.arrayBuffer())); } catch { S.vbufs.set(sl.vid, null); }
     }
-    paintAt(0);
+  }
+  const stopNodes = nodes => nodes.forEach(n => { try { n.stop(); } catch {} });
+  // agenda música + som dos vídeos a partir do instante tp da linha do tempo; t0 = relógio do AudioContext em que tp toca
+  function scheduleMix(actx, out, S, A, tp, t0){
+    const nodes = [], { slots, total, F, list } = S, when = ts => t0 + Math.max(0, ts - tp);
+    const ramp = (g, pts) => {
+      let v0 = pts[pts.length - 1][1];
+      if (tp <= pts[0][0]) v0 = pts[0][1];
+      else for (let i = 1; i < pts.length; i++) if (tp < pts[i][0]){ const [ta, va] = pts[i - 1], [tb, vb] = pts[i]; v0 = va + (vb - va) * (tp - ta) / (tb - ta || 1); break; }
+      g.gain.setValueAtTime(v0, t0);
+      pts.forEach(([ta, val]) => { if (ta > tp) g.gain.linearRampToValueAtTime(val, t0 + ta - tp); });
+    };
+    // silêncio contínuo: a faixa de áudio não termina antes do vídeo quando só alguns stories têm som
+    const keep = actx.createConstantSource(); keep.offset.value = 0; keep.connect(out); keep.start(t0); keep.stop(t0 + Math.max(0, total - tp) + 0.4); nodes.push(keep);
+    if (A.buf){
+      const at = Math.max(0, A.at || 0), avail = total - at, vol = +$('#aVol').value / 100, off = aStartVal(A), segLen = aLen(A);
+      if (avail > 0.05 && tp < total){
+        const looping = segLen + 0.02 < avail, el = Math.max(0, tp - at), o = looping ? off + (el % segLen) : off + el;
+        const g = actx.createGain(), s2 = actx.createBufferSource(); s2.buffer = A.buf;
+        if (looping){ s2.loop = true; s2.loopStart = off; s2.loopEnd = off + segLen; }
+        if ($('#aFade').checked){ const fi = Math.min(1, avail/6), fo = Math.min(2.5, avail/4); ramp(g, [[at, 0], [at + fi, vol], [total - fo, vol], [total, 0]]); }
+        else g.gain.value = vol;
+        s2.connect(g).connect(out);
+        if (looping) s2.start(when(at), o); else if (el < segLen) s2.start(when(at), o, segLen - el);
+        nodes.push(s2);
+      }
+    }
+    slots.forEach(sl => {
+      const v = list[sl.k].vid, buf = v && S.vbufs && S.vbufs.get(v); if (!buf || !(v.vol > 0)) return;
+      const a0 = sl.st, a1 = sl.st + sl.d, aEnd = a1 + F, len = vidLen(v), off = v.start || 0;
+      if (aEnd <= tp) return;
+      const ts = Math.max(a0, tp), rel = ts - a0, g = actx.createGain(), s2 = actx.createBufferSource();
+      s2.buffer = buf; s2.connect(g).connect(out);
+      ramp(g, [[a0, v.vol], [a1, v.vol], [aEnd, 0]]);
+      if (v.clip){ if (rel >= len) return; s2.start(when(ts), off + rel, len - rel); }
+      else if (len < sl.d + F){ s2.loop = true; s2.loopStart = off; s2.loopEnd = off + len; s2.start(when(ts), off + (rel % len)); s2.stop(when(aEnd)); }
+      else s2.start(when(ts), off + rel, aEnd - ts);
+      nodes.push(s2);
+    });
+    return nodes;
+  }
+
+  async function makeVideo(opts = {}){
+    plStop();
+    const list = opts.list || vList(), A = opts.audio || audio;
+    const hasVidSound = list.some(sl => sl.vid && sl.vid.vol > 0);
+    const mime = vidMime(!!A.buf || hasVidSound); if (!mime || !list.length) return null;
+    const prm = vParams(list.length, A, list), q = prm.q, n = list.length, pre = opts.prefix || '';
+    $('#vGo').hidden = $('#vPrev').hidden = true; $('#vCancel').hidden = false; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
+    $('#vStatus').textContent = pre + 'Preparando os stories…';
+    const S = await buildSession(list, opts.proj, q, prm), { VW, VH, total } = S;
+    vidCanvas.width = VW; vidCanvas.height = VH;
+    const x = vidCanvas.getContext('2d');
+    await S.ready(); S.paintTo(x, 0);
     stopAudioPreview();
-    const stream = prev ? { getTracks: () => [] } : vidCanvas.captureStream(30);
+    const stream = vidCanvas.captureStream(30);
     // áudio: música de fundo + som dos vídeos, mixados num AudioContext (e gravados juntos)
-    let actx = null, src = null, t0 = 0;
+    let actx = null, mix = [];
     if (A.buf || hasVidSound){
       actx = new (window.AudioContext || window.webkitAudioContext)();
       await actx.resume().catch(() => {});
-      const dest = actx.createMediaStreamDestination(), out = prev ? actx.destination : dest;
-      if (!prev) stream.addTrack(dest.stream.getAudioTracks()[0]);
-      const vbufs = new Map();
-      for (const sl of list) if (sl.vid && sl.vid.vol > 0 && !vbufs.has(sl.vid)){
-        $('#vStatus').textContent = pre + 'Lendo o som dos vídeos…';
-        try { vbufs.set(sl.vid, await actx.decodeAudioData(await sl.vid.file.arrayBuffer())); } catch { vbufs.set(sl.vid, null); }
-      }
-      t0 = actx.currentTime + 0.05;
-      // fonte de silêncio durante todo o vídeo: assim a faixa de áudio não termina antes do vídeo quando só alguns stories têm som
-      const keep = actx.createConstantSource(); keep.offset.value = 0; keep.connect(out); keep.start(t0); keep.stop(t0 + total + 0.4);
-      if (A.buf){
-        const g = actx.createGain(), off = aStartVal(A), vol = +$('#aVol').value / 100;
-        src = actx.createBufferSource(); src.buffer = A.buf;
-        const segLen = aLen(A), looping = segLen + 0.02 < total;
-        if (looping){ src.loop = true; src.loopStart = off; src.loopEnd = off + segLen; }
-        if ($('#aFade').checked){
-          const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
-          g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
-          g.gain.setValueAtTime(vol, t0 + total - fo); g.gain.linearRampToValueAtTime(0, t0 + total);
-        } else g.gain.value = vol;
-        src.connect(g).connect(out);
-        if (looping) src.start(t0, off); else src.start(t0, off, segLen);
-      }
-      // som de cada vídeo: entra quando o story começa e some junto com a transição
-      slots.forEach(sl => {
-        const v = list[sl.k].vid, buf = v && vbufs.get(v); if (!buf) return;
-        const g = actx.createGain(), s2 = actx.createBufferSource(), a0 = t0 + sl.st, a1 = a0 + sl.d, len = vidLen(v), off = v.start || 0;
-        s2.buffer = buf; s2.connect(g).connect(out);
-        g.gain.setValueAtTime(v.vol, a0); g.gain.setValueAtTime(v.vol, a1); g.gain.linearRampToValueAtTime(0, a1 + F);
-        if (v.clip){ s2.start(a0, off, len); } else if (len < sl.d){ s2.loop = true; s2.loopStart = off; s2.loopEnd = off + len; s2.start(a0, off); s2.stop(a1 + F); }
-        else { s2.start(a0, off, sl.d + F); }
-      });
+      const dest = actx.createMediaStreamDestination();
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      await ensureVbufs(S, actx, () => { $('#vStatus').textContent = pre + 'Lendo o som dos vídeos…'; });
+      mix = scheduleMix(actx, dest, S, A, 0, actx.currentTime + 0.05);
     }
     const clockNow = () => actx ? actx.currentTime : performance.now() / 1000;
-    const rec = prev ? { state:'recording', pause(){}, resume(){}, start(){}, stop(){ this.state = 'inactive'; } } : new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
     const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    const stopped = prev ? Promise.resolve() : new Promise(r => rec.onstop = r);
+    const stopped = new Promise(r => rec.onstop = r);
     let elapsed = 0, last = clockNow(), paused = false, cancelled = false;
-    vjob = { preview:prev, cancel(){ cancelled = true; } };
+    vjob = { cancel(){ cancelled = true; } };
     const onVis = async () => {
-      if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; pauseVideos(); if (actx) await actx.suspend(); }
+      if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; S.pauseVideos(); if (actx) await actx.suspend(); }
       else if (!document.hidden && paused){ if (actx) await actx.resume(); last = clockNow(); rec.resume(); paused = false; }
     };
     document.addEventListener('visibilitychange', onVis);
@@ -2818,10 +2866,9 @@ REGRAS DO FORMATO
         const now = clockNow();
         if (!paused) elapsed += now - last;
         last = now;
-        const t = Math.min(elapsed, total); if (!paused) tickVideos(t); const i = paintAt(t);
+        const t = Math.min(elapsed, total); if (!paused) S.tickVideos(t); const i = S.paintTo(x, t);
         $('#vBar').style.width = (100 * t / total) + '%';
         $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
-          : prev ? `▶ Prévia… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`
           : pre + `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
         if (elapsed >= total + 0.25) return done();
         setTimeout(tick, 1000/30);
@@ -2829,12 +2876,12 @@ REGRAS DO FORMATO
       tick();
     });
     document.removeEventListener('visibilitychange', onVis);
-    pauseVideos(); vstate.forEach(st => { st.el.removeAttribute('src'); st.el.load(); }); vstate.clear();
+    S.dispose();
     if (rec.state !== 'inactive') rec.stop();
     await stopped; stream.getTracks().forEach(t => t.stop()); vjob = null;
-    if (actx){ try { src.stop(); } catch {} actx.close(); }
-    $('#vGo').hidden = $('#vPrev').hidden = false; $('#vCancel').hidden = true; $('#vCancel').textContent = 'Cancelar';
-    if (prev){ $('#vStatus').textContent = cancelled ? 'Prévia parada.' : 'Fim da prévia. Gostou? Clique em Gerar vídeo.'; $('#vBar').style.width = '0'; return null; }
+    if (actx){ stopNodes(mix); actx.close(); }
+    $('#vGo').hidden = $('#vPrev').hidden = false; $('#vCancel').hidden = true;
+    PL.dirty = true;
     if (cancelled){ $('#vStatus').textContent = 'Gravação cancelada.'; $('#vBar').style.width = '0'; return null; }
     const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime.split(';')[0] });
     if (opts.batch) return { blob, ext, total, VW, VH };
@@ -2846,6 +2893,142 @@ REGRAS DO FORMATO
     $('#vStatus').textContent = `✅ Pronto! Vídeo de ${Math.round(total)} s · ${ext.toUpperCase()} · ${VW}×${VH} · ${(blob.size/1048576).toFixed(1)} MB`;
     download(blob, vidFile.name);
     return { blob, ext, total, VW, VH };
+  }
+
+  // ---- player + trilha (timeline): tocar/pausar, ir a qualquer ponto, ajustar o tempo de cada story e a entrada da música ----
+  const PL = { S:null, dirty:true, t:0, playing:false, actx:null, nodes:[], t0:0, tp:0, timer:0, pps:40, building:null };
+  const tlCtx = () => {
+    syncProj();
+    const proj = vBatch ? (projects.find(q => q.audio === audio) || projects[active]) : projects[active];
+    return { proj, list: vBatch ? proj.slides : vList(), A: audio };
+  };
+  function plStop(){ plPause(); if (PL.S){ PL.S.dispose(); PL.S = null; } PL.dirty = true; }
+  function plPause(ended){
+    if (!PL.playing) return; PL.playing = false; clearTimeout(PL.timer); stopNodes(PL.nodes); PL.nodes = [];
+    PL.S && PL.S.pauseVideos(); $('#vPrev').textContent = '▶ Prévia'; if (ended) $('#vStatus').textContent = 'Fim da prévia. Gostou? Clique em Gerar vídeo.';
+  }
+  function plDirty(){ plPause(); PL.dirty = true; if (PL.S){ PL.S.dispose(); PL.S = null; } if ($('#videoModal.open')) renderTimeline(); }
+  async function plSession(){
+    if (PL.S && !PL.dirty) return PL.S;
+    if (PL.building) return PL.building;
+    PL.building = (async () => {
+      const { proj, list, A } = tlCtx(); if (!list.length) return null;
+      if (PL.S) PL.S.dispose();
+      const S = await buildSession(list, proj, 540, vParams(list.length, A, list));
+      PL.S = S; PL.dirty = false; vidCanvas.width = S.VW; vidCanvas.height = S.VH; await S.ready();
+      return S;
+    })();
+    try { return await PL.building; } finally { PL.building = null; }
+  }
+  const plCtx2d = () => vidCanvas.getContext('2d');
+  function plHead(){
+    const total = PL.S ? PL.S.total : tlPlan().total;
+    $('#plTime').textContent = `${fmtTime(PL.t)} / ${fmtTime(total)}`;
+    const h = $('#tlHead'); h.style.left = (PL.t * PL.pps) + 'px';
+    const sc = $('#tlScroll'), hx = PL.t * PL.pps;
+    if (PL.playing && (hx > sc.scrollLeft + sc.clientWidth - 30 || hx < sc.scrollLeft)) sc.scrollLeft = Math.max(0, hx - sc.clientWidth * .3);
+  }
+  async function plShow(t){   // mostra o quadro do instante t (parado)
+    const S = await plSession(); if (!S) return;
+    PL.t = clamp(t, 0, S.total); vidCanvas.hidden = false; $('#vidOut').hidden = true;
+    const draw = () => { if (!PL.playing) S.paintTo(plCtx2d(), PL.t); };
+    S.seekVideos(PL.t, draw); draw(); plHead();
+  }
+  async function plPlay(){
+    if (vjob) return;
+    const S = await plSession(); if (!S) return;
+    if (PL.t >= S.total - 0.05) PL.t = 0;
+    vidCanvas.hidden = false; $('#vidOut').hidden = true; stopAudioPreview();
+    PL.actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    await PL.actx.resume().catch(() => {});
+    $('#vStatus').textContent = 'Preparando o som…';
+    await ensureVbufs(S, PL.actx);
+    if (PL.S !== S || PL.dirty) return;
+    const actx = PL.actx, x = plCtx2d();
+    PL.tp = PL.t; PL.t0 = actx.currentTime + 0.05; PL.nodes = scheduleMix(actx, actx.destination, S, audio, PL.tp, PL.t0);
+    PL.playing = true; $('#vPrev').textContent = '⏸ Pausar'; $('#vStatus').textContent = '';
+    const loop = () => {
+      if (!PL.playing) return;
+      const t = PL.tp + Math.max(0, actx.currentTime - PL.t0); PL.t = Math.min(t, S.total);
+      S.tickVideos(PL.t); const k = S.paintTo(x, PL.t); plHead();
+      $('#vStatus').textContent = `▶ story ${k + 1} de ${S.list.length}`;
+      if (t >= S.total){ plPause(true); return; }
+      PL.timer = setTimeout(loop, 1000/30);
+    };
+    loop();
+  }
+  const plToggle = () => PL.playing ? plPause() : plPlay();
+  $('#vPrev').onclick = plToggle;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) plPause(); });
+
+  // desenho da trilha
+  function tlPlan(){ const { list, A } = tlCtx(), prm = vParams(list.length, A, list); return { list, prm, ...vPlan(list, prm.T, prm.F, prm.D) }; }
+  function renderTimeline(){
+    const wrap = $('#tlInner'); if (!$('#videoModal.open')) return;
+    const { proj, list, A } = tlCtx(); wrap.textContent = '';
+    if (!list.length){ $('#tl').hidden = true; return; }
+    $('#tl').hidden = false;
+    const { prm, slots, total } = tlPlan(), sc = $('#tlScroll');
+    PL.pps = clamp((sc.clientWidth - 8) / Math.max(1, total), 14, 140);
+    const pps = PL.pps; wrap.style.width = Math.ceil(total * pps + 8) + 'px';
+    const ruler = document.createElement('div'); ruler.className = 'tl-ruler';
+    const step = pps >= 60 ? 1 : pps >= 30 ? 2 : pps >= 18 ? 5 : 10;
+    for (let s = 0; s <= total; s += step){ const m = document.createElement('span'); m.style.left = (s * pps) + 'px'; m.textContent = fmtTime(s); ruler.appendChild(m); }
+    wrap.appendChild(ruler);
+    const track = document.createElement('div'); track.className = 'tl-track'; wrap.appendChild(track);
+    const n = list.length;
+    slots.forEach((sl, j) => {
+      const s = list[sl.k], b = document.createElement('div');
+      b.className = 'tl-blk' + (s.vid ? ' vid' : '') + (j >= n ? ' rep' : ''); b.dataset.j = j; b.dataset.k = sl.k;
+      b.style.left = (sl.st * pps) + 'px'; b.style.width = Math.max(4, sl.d * pps) + 'px';
+      const cv = document.createElement('canvas'); b.appendChild(cv);
+      const lb = document.createElement('span'); lb.textContent = `${sl.k + 1}${s.vid ? ' 🎞' : ''} · ${(Math.round(sl.d * 10) / 10).toString().replace('.', ',')} s`; b.appendChild(lb);
+      if (j < n && !(s.vid && s.vid.clip)){ const rz = document.createElement('i'); rz.className = 'tl-rz'; rz.title = 'Arraste para mudar o tempo deste story'; b.appendChild(rz); }
+      track.appendChild(b);
+      drawThumbIn(proj, sl.k, cv, 38);
+    });
+    const mus = document.createElement('div'); mus.className = 'tl-music'; wrap.appendChild(mus);
+    if (A.buf){
+      const at = Math.min(A.at || 0, Math.max(0, total - 0.5)), m = document.createElement('div'); m.className = 'tl-mus';
+      m.style.left = (at * pps) + 'px'; m.style.width = Math.max(20, (total - at) * pps) + 'px';
+      const cv = document.createElement('canvas'); cv.width = Math.round(Math.max(20, (total - at) * pps)); cv.height = 28; m.appendChild(cv);
+      const lb = document.createElement('span'); lb.textContent = '🎵 ' + A.name; m.appendChild(lb); mus.appendChild(m);
+      const c = cv.getContext('2d'), segLen = aLen(A), off = aStartVal(A), dur = A.buf.duration; c.fillStyle = 'rgba(255,255,255,.55)';
+      if (A.peaks) for (let px = 0; px < cv.width; px++){
+        const ts = (px / pps), pos = off + (segLen > 0 ? ts % segLen : 0), v = A.peaks[Math.min(A.peaks.length - 1, Math.floor(pos / dur * A.peaks.length))] || 0, h = Math.max(1, v * 24);
+        c.fillRect(px, 14 - h/2, 1, h);
+      }
+    } else { mus.classList.add('empty'); mus.textContent = '🎵 sem música (escolha uma em "Áudio de fundo")'; }
+    const head = document.createElement('div'); head.id = 'tlHead'; wrap.appendChild(head);
+    plHead();
+  }
+  // interações: arrastar na trilha = ir ao ponto; borda do story = tempo; barra da música = onde ela entra
+  {
+    const inner = $('#tlInner'); let drag = null;
+    const tAt = e => clamp((e.clientX - inner.getBoundingClientRect().left) / PL.pps, 0, 1e6);
+    inner.addEventListener('pointerdown', e => {
+      inner.setPointerCapture(e.pointerId);
+      const rz = e.target.closest('.tl-rz'), mus = e.target.closest('.tl-mus');
+      if (rz){ const k = +rz.parentNode.dataset.k, sl = tlCtx().list[k]; drag = { m:'dur', k, x0:e.clientX, d0: slideDur(sl, tlPlan().prm.T) }; plPause(); }
+      else if (mus){ drag = { m:'mus', x0:e.clientX, a0:audio.at || 0 }; }
+      else { drag = { m:'seek' }; plPause(); plShow(tAt(e)); }
+    });
+    inner.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (drag.m === 'seek') plShow(tAt(e));
+      else if (drag.m === 'dur'){
+        const nd = Math.max(0.5, Math.round((drag.d0 + (e.clientX - drag.x0) / PL.pps) * 10) / 10);
+        const b = inner.querySelector(`.tl-blk[data-k="${drag.k}"]:not(.rep)`); tlCtx().list[drag.k].dur = nd; drag.moved = true;
+        if (b){ b.style.width = (nd * PL.pps) + 'px'; b.querySelector('span').textContent = b.querySelector('span').textContent.replace(/·.*$/, '· ' + (Math.round(nd * 10) / 10).toString().replace('.', ',') + ' s'); }
+      } else if (drag.m === 'mus'){
+        audio.at = Math.max(0, Math.round((drag.a0 + (e.clientX - drag.x0) / PL.pps) * 10) / 10); drag.moved = true;
+        const m = inner.querySelector('.tl-mus'); if (m) m.style.left = (audio.at * PL.pps) + 'px';
+      }
+    });
+    const end = () => { if (!drag) return; const d = drag; drag = null; if (d.moved){ scheduleCommit(); scheduleSave(); updateVideoInfo(); } };
+    inner.addEventListener('pointerup', end); inner.addEventListener('pointercancel', end);
+    $('#tlReset').onclick = () => { tlCtx().list.forEach(s => { s.dur = 0; }); scheduleCommit(); scheduleSave(); updateVideoInfo(); toast('Todos os stories voltaram ao tempo padrão'); };
+    addEventListener('resize', () => { if ($('#videoModal.open')) renderTimeline(); });
   }
   // um vídeo por carrossel, gravados um depois do outro; no fim sai um ZIP
   async function makeAllVideos(){
@@ -2865,13 +3048,6 @@ REGRAS DO FORMATO
     download(zip, vidFile.name);
   }
   $('#vGo').onclick = () => vBatch ? makeAllVideos() : makeVideo();
-  // prévia ao vivo (mesma linha do tempo do vídeo, com transições e música); no modo "todos" mostra o carrossel escolhido em "Música do carrossel"
-  function startPreview(){
-    if (vjob) return;
-    if (vBatch){ const p = projects.find(q => q.audio === audio) || projects[active]; return makeVideo({ preview:true, list:p.slides, proj:p, audio:audioOf(p) }); }
-    return makeVideo({ preview:true });
-  }
-  $('#vPrev').onclick = startPreview;
   $('#vDown').onclick = () => vidFile && download(vidFile, vidFile.name);
   $('#vShare').onclick = async () => { try { await navigator.share({ files:[vidFile] }); } catch {} };
 
@@ -3027,12 +3203,13 @@ REGRAS DO FORMATO
   const projName = n => `Carrossel ${n}`;
   const newProject = (name, fmt = 'story', sls = null) => ({ name, format:fmt, cur:0, logo:null, slides: sls || [newSlide()] });
   function syncProj(){ const p = projects[active]; if (p){ p.slides = slides; p.format = format; p.cur = cur; p.logo = logo; } }
-  const slideOut = (s, ref) => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items,
+  const slideOut = (s, ref) => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items, dur: s.dur > 0 ? s.dur : undefined,
     vid: s.vid && ref(s.vid) ? { id:ref(s.vid), name:s.vid.name, dur:s.vid.dur, start:s.vid.start, end:s.vid.end, vol:s.vid.vol, clip:!!s.vid.clip } : undefined,
     img:ref(s.img), ph:s.ph, blurBg:s.blurBg, panels: s.panels?.map(q => ({ img:ref(q.img), x:q.x, y:q.y, s:q.s })) });
   function slideIn(s){
     const sl = Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) });
     if (s.ph) sl.ph = { ...defPh(), ...s.ph };
+    if (s.dur > 0) sl.dur = s.dur;
     if (typeof s.blurBg === 'boolean') sl.blurBg = s.blurBg;
     if (sl.panels && s.panels) sl.panels.forEach((q, i) => { const o = s.panels[i]; if (o){ q.x = o.x || 0; q.y = o.y || 0; q.s = o.s || 1; } });
     return sl;
@@ -3126,7 +3303,7 @@ REGRAS DO FORMATO
     $('#format').value = format; syncLogoUI(); buildStrip(); fit(); commit(); updateUndoUI(); updateProjLabel();
   }
   function activate(i){ syncProj(); if (i === active || !projects[i]) return; active = i; loadProject(projects[i]); }
-  const cloneSlide = sl => Object.assign(newSlide(sl.bg), { img:sl.img, vid:sl.vid ? { ...sl.vid } : null, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items:JSON.parse(JSON.stringify(sl.items)) });
+  const cloneSlide = sl => Object.assign(newSlide(sl.bg), { img:sl.img, vid:sl.vid ? { ...sl.vid } : null, dur:sl.dur || 0, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items:JSON.parse(JSON.stringify(sl.items)) });
   function drawThumbIn(p, i, cv, th){
     const sl = p.slides[i], sf = format, sg = logo; format = p.format; logo = p.logo;
     try {

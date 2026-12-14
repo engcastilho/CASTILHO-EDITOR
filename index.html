@@ -119,9 +119,9 @@
     <div class="btns">
       <button class="btn sm" id="slidePhotoBtn">📷 Foto</button>
       <button class="btn sm" id="removePhotoBtn">✕ Tirar foto</button>
-      <button class="btn sm" id="slideVideoBtn" title="Usa um vídeo como fundo deste story (os textos ficam por cima)">🎞 Vídeo</button>
+      <button class="btn sm" id="slideVideoBtn" title="Carrega um vídeo (ou vários de uma vez) nos stories; os textos ficam por cima. Também dá para arrastar arquivos para a tela.">🎞 Vídeo</button>
     </div>
-    <input type="file" id="fileVid" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
+    <input type="file" id="fileVid" accept="video/*,.mp4,.mov,.m4v,.webm" multiple hidden>
     <div id="vidAdj" hidden>
       <div class="vrow"><b>🎞 Vídeo do story</b><span class="muted" id="vdName"></span></div>
       <label>Começar em <span><input type="number" id="vdStart" value="0" min="0" step="0.1"> s</span></label>
@@ -381,7 +381,7 @@
       <div class="vprog"><div id="vBar"></div></div>
       <div class="tip" id="vStatus"></div>
       <div class="btns">
-        <button class="btn" id="vPrev" title="Ver como está ficando, com transições e música (atalho: Espaço)">▶ Prévia</button>
+        <button class="btn" id="vPrev" title="Toca o vídeo aqui mesmo, com transições e música (atalho: Espaço)">▶ Prévia</button>
         <button class="btn primary" id="vGo">🎬 Gerar vídeo</button>
         <button class="btn" id="vCancel" hidden>Cancelar</button>
       </div>
@@ -392,6 +392,12 @@
       <div class="tip">No formato <b>Stories 9:16</b> o mesmo vídeo serve para <b>Stories e Reels</b> (1080×1920). Nos Stories, o Instagram divide vídeos longos em partes; no Reels ele vai inteiro. Sobre a música: o Instagram pode silenciar vídeos com música famosa (direitos autorais) enviada de fora — nesse caso, gere sem áudio e escolha a música no próprio Instagram.</div>
     </div>
     <div class="vprev"><canvas id="vidCanvas"></canvas><video id="vidOut" controls playsinline hidden></video></div>
+  </div>
+  <div id="tl" hidden>
+    <div class="tl-bar"><b>🎞 Trilha</b><span id="plTime" class="muted">0:00 / 0:00</span><span class="sp"></span>
+      <button class="btn sm" id="tlReset" title="Todos os stories voltam ao tempo padrão">↺ Tempos iguais</button></div>
+    <div id="tlScroll"><div id="tlInner"></div></div>
+    <div class="tip" style="margin:2px 0 0">Clique ou arraste na trilha para ir a qualquer ponto · <b>Espaço</b> toca/pausa · arraste a borda direita de um story para mudar o tempo dele · arraste a barra 🎵 para escolher onde a música entra.</div>
   </div>
 </div></div>
 
