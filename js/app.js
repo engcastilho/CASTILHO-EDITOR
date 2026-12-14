@@ -2707,7 +2707,9 @@ REGRAS DO FORMATO
   // vídeos carregados: trecho usado (início/fim em s) e duração do clipe
   const vidEnd = v => v.end > 0 ? clamp(v.end, (v.start || 0) + 0.3, v.dur) : v.dur;
   const vidLen = v => Math.max(0.3, vidEnd(v) - (v.start || 0));
-  const slideDur = (sl, T) => sl.vid && sl.vid.clip ? vidLen(sl.vid) : sl.dur > 0 ? sl.dur : T;
+  // "Seguir o tamanho do vídeo" (janela de exportação) vale para todos os stories com vídeo; o clipe marcado no story sempre segue
+  const isClip = v => !!(v.clip || $('#vFollow').checked);
+  const slideDur = (sl, T) => sl.vid && isClip(sl.vid) ? vidLen(sl.vid) : sl.dur > 0 ? sl.dur : T;
   // linha do tempo: cada story fica `d` s e faz a transição de F s para o próximo (com D, repete do começo até completar)
   function vPlan(list, T, F, D){
     const n = list.length, slots = []; let st = 0;
@@ -2726,7 +2728,7 @@ REGRAS DO FORMATO
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
     const fit = !!(A.buf && $('#aFit').checked && !D), n = cnt ?? vList().length;
     if (fit && n){
-      const fixed = lst ? lst.filter(sl => (sl.vid && sl.vid.clip) || sl.dur > 0) : [], free = n - fixed.length;
+      const fixed = lst ? lst.filter(sl => (sl.vid && isClip(sl.vid)) || sl.dur > 0) : [], free = n - fixed.length;
       if (free > 0) T = Math.max(1, (aLen(A) - (n - 1)*F - fixed.reduce((a, sl) => a + slideDur(sl, 0), 0)) / free);
     }
     return { type, T, F, q: +$('#vQ').value, fit, D };
@@ -2795,7 +2797,7 @@ REGRAS DO FORMATO
       if (list[0]) vidCanvas.getContext('2d').drawImage(slideFrame(list[0], VW, VH), 0, 0);
     });
   }
-  ['#vHold','#vDur','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
+  ['#vHold','#vDur','#vFollow','#vType','#vFade','#vQ','#vScope'].forEach(s => $(s).addEventListener('input', updateVideoInfo));
   $('#videoBtn').onclick = () => openVideo();
   $('#vCancel').onclick = () => vjob && vjob.cancel();
 
@@ -2814,7 +2816,7 @@ REGRAS DO FORMATO
     };
     const vidAt = (j, t) => {   // posição do vídeo no instante t
       const v = slotVid(j), rel = Math.max(0, t - slots[j].st), len = vidLen(v);
-      return (v.start || 0) + (v.clip ? Math.min(rel, len - 0.05) : rel % len);
+      return (v.start || 0) + (isClip(v) ? Math.min(rel, len - 0.05) : rel % len);
     };
     const liveFrame = j => {
       const k = slots[j].k, sl = list[k], st = vElOf(j);
@@ -2837,7 +2839,7 @@ REGRAS DO FORMATO
           if (t >= slots[j].st && t < slots[j].st + slots[j].d + F + 0.1){
             const want = vidAt(j, t), end = vidEnd(v);
             if (!st.started){ el.currentTime = want; st.started = true; }
-            if (v.clip && want >= end - 0.06) el.pause();
+            if (isClip(v) && want >= end - 0.06) el.pause();
             else { if (el.paused) el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.4) el.currentTime = want; }
           }
         }
@@ -2920,7 +2922,7 @@ REGRAS DO FORMATO
       const ts = Math.max(a0, tp), rel = ts - a0, g = actx.createGain(), s2 = actx.createBufferSource();
       s2.buffer = buf; s2.connect(g).connect(out);
       ramp(g, [[a0, v.vol], [a1, v.vol], [aEnd, 0]]);
-      if (v.clip){ if (rel >= len) return; s2.start(when(ts), off + rel, len - rel); }
+      if (isClip(v)){ if (rel >= len) return; s2.start(when(ts), off + rel, len - rel); }
       else if (len < sl.d + F){ s2.loop = true; s2.loopStart = off; s2.loopEnd = off + len; s2.start(when(ts), off + (rel % len)); s2.stop(when(aEnd)); }
       else s2.start(when(ts), off + rel, aEnd - ts);
       nodes.push(s2);
@@ -3065,11 +3067,12 @@ REGRAS DO FORMATO
   // som original dos vídeos: liga/desliga e volume (vale para todos os stories com vídeo; o ajuste fino por story fica em Foto → Vídeo do story)
   const sndVids = () => (vBatch ? projects.flatMap(p => p.slides) : vList()).filter(sl => sl.vid).map(sl => sl.vid);
   function syncVidSound(){
-    syncProj(); const vids = sndVids(), box = $('#vSndBox'); box.hidden = !vids.length; if (!vids.length) return;
+    syncProj(); const vids = sndVids(), box = $('#vSndBox'); box.hidden = !vids.length; $('#vFollowL').hidden = !vids.length; if (!vids.length) return;
     const on = vids.some(v => v.vol > 0), mx = Math.max(...vids.map(v => v.vol));
     if (document.activeElement !== $('#vSndOn')) $('#vSndOn').checked = on;
     if (on && document.activeElement !== $('#vSndVol')) $('#vSndVol').value = Math.round(mx * 100);
     $('#vSndVolV').textContent = $('#vSndVol').value + '%';
+    $('#vFollowL').hidden = false;
     const mute = vids.filter(v => v.noAudio).length;
     $('#vSndInfo').textContent = `${vids.length} ${vids.length > 1 ? 'vídeos' : 'vídeo'}` + (mute ? ` · 🔇 ${mute} sem som no arquivo` : '');
   }
@@ -3106,7 +3109,7 @@ REGRAS DO FORMATO
       b.style.left = (sl.st * pps) + 'px'; b.style.width = Math.max(4, sl.d * pps) + 'px';
       const cv = document.createElement('canvas'); b.appendChild(cv);
       const lb = document.createElement('span'); lb.textContent = `${sl.k + 1}${s.vid ? ' 🎞' : ''} · ${(Math.round(sl.d * 10) / 10).toString().replace('.', ',')} s`; b.appendChild(lb);
-      if (j < n && !(s.vid && s.vid.clip)){ const rz = document.createElement('i'); rz.className = 'tl-rz'; rz.title = 'Arraste para mudar o tempo deste story'; b.appendChild(rz); }
+      if (j < n && !(s.vid && isClip(s.vid))){ const rz = document.createElement('i'); rz.className = 'tl-rz'; rz.title = 'Arraste para mudar o tempo deste story'; b.appendChild(rz); }
       track.appendChild(b);
       drawThumbIn(proj, sl.k, cv, 38);
     });
