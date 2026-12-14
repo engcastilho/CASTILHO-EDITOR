@@ -879,6 +879,75 @@
   }
   // ----- vídeo carregado num story (fundo do story, ou clipe com a duração do trecho) -----
   const fmtSec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  // faixa do vídeo no editor do story: quadros ao longo do vídeo + alças de início/fim + player do trecho
+  const vdPlayer = $('#vdPlayer');
+  function vdFilmGen(v){
+    if (v.film || v._filming) return; v._filming = true;
+    const N = 12, c = document.createElement('canvas'), el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto';
+    c.height = 44; let i = 0, tw = 0;
+    el.onloadedmetadata = () => { tw = Math.max(8, Math.round(44 * el.videoWidth / el.videoHeight)); c.width = tw * N; el.currentTime = 0.05; };
+    el.onseeked = () => {
+      c.getContext('2d').drawImage(el, i * tw, 0, tw, 44); i++;
+      if (i < N){ el.currentTime = Math.min(v.dur - 0.05, (i + .5) * v.dur / N); }
+      else { v.film = c; v._filming = false; el.removeAttribute('src'); el.load(); if (S().vid === v) vdTrackSync(S()); }
+    };
+    el.onerror = () => { v._filming = false; };
+    el.src = v.url;
+  }
+  function vdTrackSync(sl){
+    const v = sl.vid; if (!v) return;
+    if (vdPlayer.dataset.u !== v.url){ vdPlayer.pause(); vdPlayer.dataset.u = v.url; vdPlayer.src = v.url; $('#vdPlay').textContent = '▶ Ver/ouvir trecho'; }
+    vdPlayer.volume = clamp(v.vol, 0, 1);
+    const pc = t => (clamp(t / v.dur, 0, 1) * 100) + '%', st = $('#vdSel');
+    st.style.left = pc(v.start || 0); st.style.width = (clamp((vidEnd(v) - (v.start || 0)) / v.dur, 0, 1) * 100) + '%';
+    if (v.film){ const cv = $('#vdFilm'); if (cv.dataset.u !== v.url){ cv.width = v.film.width; cv.height = v.film.height; cv.getContext('2d').drawImage(v.film, 0, 0); cv.dataset.u = v.url; } }
+    else { $('#vdFilm').dataset.u = ''; vdFilmGen(v); }
+  }
+  {
+    const tr = $('#vdTrack'); let d = null;
+    const tOf = e => { const r = tr.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * S().vid.dur; };
+    const setMark = t => { const v = S().vid; if (v) $('#vdMark').style.left = (clamp(t / v.dur, 0, 1) * 100) + '%'; };
+    tr.addEventListener('pointerdown', e => {
+      const sl = S(), v = sl.vid; if (!v) return; tr.setPointerCapture(e.pointerId);
+      const t = tOf(e), tol = 12 / tr.getBoundingClientRect().width * v.dur, a = v.start || 0, b = vidEnd(v);
+      vdPlayer.pause(); $('#vdPlay').textContent = '▶ Ver/ouvir trecho';
+      d = Math.abs(t - a) <= tol ? 'a' : Math.abs(t - b) <= tol ? 'b' : 'seek'; if (d === 'seek'){ vdPlayer.currentTime = t; setMark(t); }
+    });
+    tr.addEventListener('pointermove', e => {
+      if (!d) return; const sl = S(), v = sl.vid; if (!v) return; const t = tOf(e);
+      if (d === 'seek'){ vdPlayer.currentTime = t; setMark(t); return; }
+      if (d === 'a') v.start = Math.round(clamp(t, 0, vidEnd(v) - 0.3) * 10) / 10;
+      else { const nb = Math.round(clamp(t, (v.start || 0) + 0.3, v.dur) * 10) / 10; v.end = nb >= v.dur - 0.05 ? 0 : nb; }
+      vdPlayer.currentTime = d === 'a' ? v.start : vidEnd(v); setMark(vdPlayer.currentTime);
+      render(); syncVidUI(sl);
+    });
+    const up = async () => {
+      if (!d) return; const was = d; d = null; const sl = S();
+      if (was !== 'seek' && sl.vid){ scheduleCommit(); scheduleSave(); try { const { im } = await grabPoster(sl.vid.url, sl.vid.start || 0.05); sl.img = im; sl.blur = null; buildStrip(); render(); } catch {} }
+    };
+    tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
+    vdPlayer.addEventListener('timeupdate', () => {
+      const v = S().vid; if (!v) return; setMark(vdPlayer.currentTime);
+      if (!vdPlayer.paused && vdPlayer.currentTime >= vidEnd(v) - 0.03){ vdPlayer.pause(); $('#vdPlay').textContent = '▶ Ver/ouvir trecho'; }
+    });
+    $('#vdIn').onclick = () => vdMarkIO('i'); $('#vdOut').onclick = () => vdMarkIO('o');
+    $('#vdPlay').onclick = () => {
+      const v = S().vid; if (!v) return;
+      if (!vdPlayer.paused){ vdPlayer.pause(); $('#vdPlay').textContent = '▶ Ver/ouvir trecho'; return; }
+      if (vdPlayer.currentTime < (v.start || 0) || vdPlayer.currentTime >= vidEnd(v) - 0.1) vdPlayer.currentTime = v.start || 0;
+      vdPlayer.volume = clamp(v.vol, 0, 1); vdPlayer.play().catch(() => {}); $('#vdPlay').textContent = '⏸ Pausar';
+    };
+    vdPlayer.addEventListener('pause', () => { $('#vdPlay').textContent = '▶ Ver/ouvir trecho'; });
+  }
+  async function vdMarkIO(which){
+    const sl = S(), v = sl.vid; if (!v) return;
+    const t = vdPlayer.currentTime || 0, r1 = x => Math.round(x * 10) / 10;
+    if (which === 'i'){ v.start = r1(clamp(t, 0, vidEnd(v) - 0.3)); }
+    else { const nb = r1(clamp(t, (v.start || 0) + 0.3, v.dur)); v.end = nb >= v.dur - 0.05 ? 0 : nb; }
+    render(); syncVidUI(sl); scheduleCommit(); scheduleSave();
+    toast(which === 'i' ? `Entrada marcada em ${fmtSec(v.start)} s` : `Saída marcada em ${fmtSec(vidEnd(v))} s`, 1400);
+    if (which === 'i'){ try { const { im } = await grabPoster(v.url, v.start || 0.05); sl.img = im; sl.blur = null; buildStrip(); render(); } catch {} }
+  }
   function syncVidUI(sl){
     const v = sl.vid; $('#vidAdj').hidden = !v; $('#slideVideoBtn').textContent = v ? '🎞 Trocar vídeo' : '🎞 Vídeo';
     if (!v) return;
@@ -886,6 +955,7 @@
     const set = (id, val) => { const el = $(id); if (document.activeElement !== el) el.value = val; };
     set('#vdStart', v.start || 0); set('#vdEnd', v.end > 0 ? v.end : ''); set('#vdVol', Math.round(v.vol * 100)); $('#vdVolV').textContent = Math.round(v.vol * 100) + '%';
     $('#vdClip').checked = !!v.clip;
+    vdTrackSync(sl);
     $('#vdInfo').textContent = `Trecho: ${fmtSec(v.start || 0)} → ${fmtSec(vidEnd(v))} s (${fmtSec(vidLen(v))} s)` + (v.noAudio ? ' · 🔇 sem som' : '');
   }
   // primeiro quadro do trecho como imagem (serve de miniatura, de foto no editor e de reserva)
@@ -1338,6 +1408,11 @@
     if (boardOn()){ if (e.key === 'Escape' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeBoard(); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    // story com vídeo: I marca a entrada, O marca a saída (no ponto em que o player está), Espaço toca o trecho
+    if (!mod && !e.altKey && S()?.vid){
+      if (k === 'i' || k === 'o'){ e.preventDefault(); vdMarkIO(k); return; }
+      if (e.key === ' '){ e.preventDefault(); document.activeElement?.blur?.(); $('#vdPlay').click(); return; }
+    }
     if (mod && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k === 'y'){ e.preventDefault(); redo(); return; }
     if (e.key === 'Escape' && pickMode){ exitPick(); return; }
