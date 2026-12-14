@@ -1005,12 +1005,69 @@
     });
   }
   const isVideoFile = f => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+  // vídeos maiores que 1080 (lado menor, ex.: 4K do celular) são reduzidos ao carregar: ficam leves para tocar e exportar
+  const MAX_SIDE = 1080;
+  function videoDimsOf(file){
+    return new Promise(res => {
+      const url = URL.createObjectURL(file), el = document.createElement('video'); el.preload = 'metadata';
+      const done = r => { URL.revokeObjectURL(url); el.removeAttribute('src'); el.load(); res(r); };
+      el.onloadedmetadata = () => done({ w:el.videoWidth, h:el.videoHeight, dur:el.duration }); el.onerror = () => done(null); el.src = url;
+    });
+  }
+  // regrava o vídeo em tempo real num canvas menor (imagem + som); devolve um File novo, ou null se não der
+  async function shrinkVideo(file, d, label){
+    const mime = vidMime(true); if (!mime) return null;
+    const k = MAX_SIDE / Math.min(d.w, d.h), W2 = Math.round(d.w * k / 2) * 2, H2 = Math.round(d.h * k / 2) * 2;
+    const url = URL.createObjectURL(file), el = document.createElement('video'); el.playsInline = true; el.preload = 'auto'; el.src = url;
+    await new Promise((r, j) => { el.onloadeddata = r; el.onerror = j; }).catch(() => null);
+    if (el.readyState < 2){ URL.revokeObjectURL(url); return null; }
+    const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2; const x = cv.getContext('2d');
+    const stream = cv.captureStream(30); let actx = null;
+    try {
+      actx = new (window.AudioContext || window.webkitAudioContext)(); await actx.resume().catch(() => {});
+      const dest = actx.createMediaStreamDestination(); actx.createMediaElementSource(el).connect(dest);   // só vai para a gravação, não para o alto-falante
+      if (dest.stream.getAudioTracks()[0]) stream.addTrack(dest.stream.getAudioTracks()[0]);
+    } catch { actx = null; }
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 160_000 }), chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r => rec.onstop = r);
+    let nextAt = performance.now(), ended = false; el.onended = () => { ended = true; };
+    rec.start(1000); el.currentTime = 0; await el.play().catch(() => {});
+    await new Promise(done => {
+      const tick = () => {
+        if (ended || el.error){ return done(); }
+        x.drawImage(el, 0, 0, W2, H2);
+        toast(`${label}Reduzindo para ${W2}×${H2}… ${Math.round(100 * el.currentTime / (d.dur || 1))}% (em tempo real; deixe esta aba aberta)`, 60000);
+        nextAt += 1000/30; const wait = nextAt - performance.now(); if (wait < -80) nextAt = performance.now();
+        setTimeout(tick, Math.max(0, wait));
+      };
+      tick();
+    });
+    x.drawImage(el, 0, 0, W2, H2);
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped; stream.getTracks().forEach(t => t.stop()); el.pause(); URL.revokeObjectURL(url); if (actx) try { actx.close(); } catch {}
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mime.split(';')[0] });
+    if (!blob.size) return null;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + `-${MAX_SIDE}.${ext}`, { type:blob.type });
+  }
   // vários vídeos de uma vez: entram em ordem (um por story, a partir do atual) e viram clipes; um só vira fundo do story
   async function putVideos(fileList, start){
     const files = [...fileList].filter(isVideoFile).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
     if (!files.length){ toast('Escolha arquivos de vídeo (MP4, MOV ou WebM).'); return; }
+    // vídeos acima de 1080: pergunta uma vez se pode reduzir (leva o tempo do vídeo)
+    const dims = await Promise.all(files.map(videoDimsOf)), big = files.map((f, n) => dims[n] && Math.min(dims[n].w, dims[n].h) > MAX_SIDE + 8 ? n : -1).filter(n => n >= 0);
+    let doShrink = false;
+    if (big.length && vidMime(true)){
+      const mins = Math.ceil(big.reduce((a, n) => a + (dims[n].dur || 0), 0) / 60);
+      doShrink = confirm(`${big.length > 1 ? big.length + ' vídeos têm' : 'Este vídeo tem'} resolução maior que 1080 (ex.: ${dims[big[0]].w}×${dims[big[0]].h}).\n\nReduzir para 1080 deixa mais leve e evita travamentos, mas a conversão roda em tempo real (cerca de ${mins} min no total) e a aba precisa ficar aberta.\n\nOK = reduzir para 1080 · Cancelar = usar o original`);
+    }
     let i = start, ok = 0;
-    for (const f of files){
+    for (let n = 0; n < files.length; n++){
+      let f = files[n];
+      if (doShrink && big.includes(n)){
+        try { const g = await shrinkVideo(f, dims[n], files.length > 1 ? `Vídeo ${n + 1} de ${files.length} · ` : ''); if (g) f = g; else toast(`Não consegui reduzir "${f.name}"; usei o original.`, 3500); }
+        catch { toast(`Não consegui reduzir "${f.name}"; usei o original.`, 3500); }
+      }
       toast(files.length > 1 ? `Lendo vídeo ${ok + 1} de ${files.length}…` : 'Lendo o vídeo…', 60000);
       const url = URL.createObjectURL(f);
       try {
