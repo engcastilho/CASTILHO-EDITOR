@@ -115,7 +115,7 @@
   const lum = ([r,g,b]) => (0.299*r + 0.587*g + 0.114*b) / 255;
   const mix = (a,b,t) => `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
   const pad = n => String(n).padStart(2, '0');
-  const iw = im => im.naturalWidth || im.width, ih = im => im.naturalHeight || im.height;
+  const iw = im => im.naturalWidth || im.videoWidth || im.width, ih = im => im.naturalHeight || im.videoHeight || im.height;
   let toastT;
   function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.remove('act'); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
   // aviso com botão (ex.: "Desfazer") — o botão fica clicável por alguns segundos
@@ -672,7 +672,7 @@
     if ($('#formatM').value !== format){ $('#formatM').value = format; }
     if (lastOutFmt !== format){ lastOutFmt = format; syncOutUI(); }
     $('#slidePhotoBtn').textContent = sl.img ? '🔄 Trocar foto' : '📷 Carregar foto';
-    $('#removePhotoBtn').hidden = !sl.img; $('#photoAdj').hidden = !sl.img;
+    $('#removePhotoBtn').hidden = !sl.img; $('#photoAdj').hidden = !sl.img; syncVidUI(sl);
     $('#blurLbl').hidden = !!sl.card || format === 'original' || fitOf(sl) !== 'contain'; $('#blurChk').checked = sl.blurBg;
     $('#postSec').hidden = !(sl.card || sl.sign); $('#photoAdj').classList.toggle('card', !!sl.card);
     $('#postSec').classList.toggle('signmode', !!sl.sign && !sl.card);
@@ -702,7 +702,7 @@
     strip.innerHTML = '';
     slides.forEach((sl, i) => {
       const b = document.createElement('button');
-      b.className = 'thumb' + (i === cur ? ' on' : '') + (sl.note && !sl.img ? ' needs' : '');
+      b.className = 'thumb' + (i === cur ? ' on' : '') + (sl.note && !sl.img ? ' needs' : '') + (sl.vid ? ' hasvid' : '');
       b.title = (sl.note ? `Story ${i+1} — 💡 ${sl.note}` : `Story ${i+1}`) + '\nCtrl/Shift + clique: selecionar vários';
       const cv = document.createElement('canvas'); b.appendChild(cv);
       const n = document.createElement('span'); n.textContent = i + 1; b.appendChild(n);
@@ -783,7 +783,7 @@
   $('#pickCancel').onclick = exitPick;
   $('#pickAll').onclick = () => { if (picked.size === slides.length) picked.clear(); else slides.forEach(s => picked.add(s)); updatePick(); };
   $('#pickTexts').onclick = () => { checkpoint(); const n = picked.size; picked.forEach(s => s.items = []); selected = null; buildStrip(); render(); toastAct(`Textos apagados em ${n} stories`, 'Desfazer', undo); };
-  $('#pickPhotos').onclick = () => { const n = picked.size; picked.forEach(s => { s.img = null; s.blur = null; }); buildStrip(); fit(); toast(`Fotos retiradas de ${n} stories · Ctrl+Z desfaz`); };
+  $('#pickPhotos').onclick = () => { const n = picked.size; picked.forEach(s => { s.img = null; s.blur = null; s.vid = null; }); buildStrip(); fit(); toast(`Fotos retiradas de ${n} stories · Ctrl+Z desfaz`); };
   $('#pickDel').onclick = () => {
     const n = picked.size, curSl = S();
     if (n > 1 && !confirm(`Excluir ${n} stories? Dá para desfazer logo depois.`)) return;
@@ -815,7 +815,7 @@
       im.src = URL.createObjectURL(file);
     });
   }
-  function setPhoto(sl, im){ sl.img = im; sl.blur = null; sl.ph = defPh(); }
+  function setPhoto(sl, im){ sl.img = im; sl.blur = null; sl.ph = defPh(); sl.vid = null; }
   async function putImages(fileList, start){
     const files = [...fileList].filter(f => f.type.startsWith('image/'))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
@@ -860,7 +860,7 @@
   $('#photosBtn').onclick = () => fileMany.click();
   fileOne.onchange = () => { if (fileOne.files.length) putImages(fileOne.files, cur); fileOne.value = ''; };
   fileMany.onchange = () => { if (fileMany.files.length) putImages(fileMany.files, cur); fileMany.value = ''; };
-  $('#removePhotoBtn').onclick = () => { S().img = null; S().blur = null; fit(); };
+  $('#removePhotoBtn').onclick = () => { S().img = null; S().blur = null; S().vid = null; fit(); };
   $('#fitPhotoBtn').onclick = () => { S().ph = defPh(); render(); toast('Foto redefinida'); };
   $('#blurChk').onchange = e => { S().blurBg = e.target.checked; render(); };
 
@@ -877,6 +877,61 @@
     });
     el.addEventListener('dblclick', () => { S().ph[key] = defPh()[key]; render(); });
   }
+  // ----- vídeo carregado num story (fundo do story, ou clipe com a duração do trecho) -----
+  const fmtSec = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  function syncVidUI(sl){
+    const v = sl.vid; $('#vidAdj').hidden = !v; $('#slideVideoBtn').textContent = v ? '🎞 Trocar vídeo' : '🎞 Vídeo';
+    if (!v) return;
+    $('#vdName').textContent = `${v.name} · ${fmtTime(v.dur)}`;
+    const set = (id, val) => { const el = $(id); if (document.activeElement !== el) el.value = val; };
+    set('#vdStart', v.start || 0); set('#vdEnd', v.end > 0 ? v.end : ''); set('#vdVol', Math.round(v.vol * 100)); $('#vdVolV').textContent = Math.round(v.vol * 100) + '%';
+    $('#vdClip').checked = !!v.clip;
+    $('#vdInfo').textContent = `Trecho: ${fmtSec(v.start || 0)} → ${fmtSec(vidEnd(v))} s (${fmtSec(vidLen(v))} s)`;
+  }
+  // primeiro quadro do trecho como imagem (serve de miniatura, de foto no editor e de reserva)
+  function grabPoster(url, t){
+    return new Promise((res, rej) => {
+      const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto';
+      const fail = () => rej(new Error('video'));
+      let dur = 0, fixing = false;
+      el.onerror = fail;
+      el.onloadedmetadata = () => {
+        if (el.duration === Infinity){ fixing = true; el.currentTime = 1e101; return; }   // webm gravado no navegador não informa a duração: força o fim para descobrir
+        dur = el.duration; el.currentTime = clamp(t, 0, Math.max(0, dur - 0.05));
+      };
+      el.onseeked = () => {
+        if (fixing){ fixing = false; dur = el.duration; if (!isFinite(dur)) return fail(); el.currentTime = clamp(t, 0, Math.max(0, dur - 0.05)); return; }
+        try {
+          const k = Math.min(1, 1280 / Math.max(el.videoWidth, el.videoHeight)), c = document.createElement('canvas');
+          c.width = Math.round(el.videoWidth * k); c.height = Math.round(el.videoHeight * k); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+          const d = dur, im = new Image(); im.onload = () => res({ im, dur:d }); im.onerror = fail; im.src = c.toDataURL('image/jpeg', .92);
+        } catch { fail(); } finally { el.removeAttribute('src'); el.load(); }
+      };
+      el.src = url;
+    });
+  }
+  async function putVideo(file, si){
+    if (!file || !(file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name))){ toast('Escolha um arquivo de vídeo (MP4, MOV ou WebM).'); return; }
+    const url = URL.createObjectURL(file);
+    try {
+      const { im, dur } = await grabPoster(url, 0.05);
+      const sl = slides[si]; if (!sl) return;
+      if (isTrio(sl)){ toast('Este modelo usa fotos empilhadas; escolha um story normal para o vídeo.'); URL.revokeObjectURL(url); return; }
+      setPhoto(sl, im);
+      sl.vid = { file, url, name:file.name, dur, start:0, end:0, vol:1, clip:false };
+      buildStrip(); fit(); toast('Vídeo colocado. Ele toca no vídeo exportado (use ▶ Prévia em 🎬 Vídeo para ver).');
+    } catch { URL.revokeObjectURL(url); toast('Não consegui abrir esse vídeo. Tente MP4 (H.264) ou WebM.'); }
+  }
+  const fileVid = $('#fileVid');
+  $('#slideVideoBtn').onclick = () => fileVid.click();
+  fileVid.onchange = () => { const f = fileVid.files[0]; fileVid.value = ''; if (f) putVideo(f, cur); };
+  const vidSet = fn => { const sl = S(); if (!sl.vid) return; fn(sl.vid, sl); render(); syncVidUI(sl); };
+  $('#vdStart').oninput = e => vidSet(v => { v.start = clamp(+e.target.value || 0, 0, Math.max(0, v.dur - 0.3)); });
+  $('#vdEnd').oninput = e => vidSet(v => { v.end = +e.target.value > 0 ? +e.target.value : 0; });
+  $('#vdVol').oninput = e => vidSet(v => { v.vol = clamp(+e.target.value / 100, 0, 1); });
+  $('#vdClip').onchange = e => vidSet(v => { v.clip = e.target.checked; });
+  $('#vdStart').onchange = async () => { const sl = S(); if (!sl.vid) return; try { const { im } = await grabPoster(sl.vid.url, sl.vid.start || 0.05); sl.img = im; sl.blur = null; buildStrip(); render(); } catch {} };
+  $('#vdDel').onclick = () => { const sl = S(); if (!sl.vid) return; checkpoint(); sl.vid = null; render(); syncVidUI(sl); buildStrip(); toastAct('Vídeo tirado (o quadro ficou como foto)', 'Desfazer', undo); };
   function syncPhotoUI(sl){
     const ph = { ...defPh(), ...sl.ph };
     for (const [id, key, fmt] of PH_SLIDERS){
@@ -1299,8 +1354,8 @@
   // Uma "foto" do projeto é guardada sempre que algo muda e a tela fica parada (sem dedo/mouse pressionado e fora do modo de edição).
   const hist = []; let hIdx = -1, commitT, imgSeq = 0;
   const imgId = im => im ? (im._hid ||= ++imgSeq) : 0;
-  function snap(){ return { format, cur, logo: logo ? { ...logo } : null, slides: slides.map(s => ({ img:s.img, bg:s.bg, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) })) }; }
-  const keyOf = st => JSON.stringify([st.format, st.logo ? [imgId(st.logo.img), st.logo.x, st.logo.y, st.logo.size, st.logo.opacity] : 0, st.slides.map(s => [imgId(s.img), s.bg, s.note, s.ph, s.blurBg, s.card, s.cardImg, s.sign, s.look, s.np, s.fade, (s.panels || []).map(q => [imgId(q.img), q.x, q.y, q.s]), s.items])]);
+  function snap(){ return { format, cur, logo: logo ? { ...logo } : null, slides: slides.map(s => ({ img:s.img, vid:s.vid ? { ...s.vid } : null, bg:s.bg, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) })) }; }
+  const keyOf = st => JSON.stringify([st.format, st.logo ? [imgId(st.logo.img), st.logo.x, st.logo.y, st.logo.size, st.logo.opacity] : 0, st.slides.map(s => [imgId(s.img), s.vid ? [s.vid.url, s.vid.start, s.vid.end, s.vid.vol, s.vid.clip] : 0, s.bg, s.note, s.ph, s.blurBg, s.card, s.cardImg, s.sign, s.look, s.np, s.fade, (s.panels || []).map(q => [imgId(q.img), q.x, q.y, q.s]), s.items])]);
   function commit(){
     if (editing || ptrs.size) return;
     const st = snap(), k = keyOf(st);
@@ -1313,7 +1368,7 @@
   const checkpoint = () => { clearTimeout(commitT); commit(); };   // guarda o estado de agora antes de uma exclusão, para o "Desfazer" voltar exatamente a ele
   function applySnap(st, at){
     format = st.format; logo = st.logo ? { ...st.logo } : null; syncLogoUI();
-    slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
+    slides = st.slides.map(s => Object.assign(newSlide(s.bg), { img:s.img, vid:s.vid ? { ...s.vid } : null, note:s.note, ph:{ ...s.ph }, blurBg:s.blurBg, card:s.card, cardImg:s.cardImg, sign:s.sign, look:s.look, np:s.np, fade:s.fade, panels:copyPanels(s.panels), items:JSON.parse(JSON.stringify(s.items)) }));
     cur = clamp(at, 0, slides.length - 1); selected = null; $('#format').value = format;
     exitPick(); buildStrip(); fit();
   }
@@ -2532,8 +2587,8 @@ REGRAS DO FORMATO
     const [w, h] = format === 'original' ? [1080, 1920] : FORMATS[format], k = q / w;
     return [Math.round(w*k/2)*2, Math.round(h*k/2)*2];
   }
-  function slideFrame(sl, VW, VH){
-    const c = document.createElement('canvas'); c.width = VW; c.height = VH;
+  function slideFrame(sl, VW, VH, c){
+    c = c || document.createElement('canvas'); c.width = VW; c.height = VH;
     const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
     withDims(sl, () => { const k = Math.min(VW/W, VH/H); x.setTransform(k, 0, 0, k, (VW - W*k)/2, (VH - H*k)/2); drawScene(x, sl, k, false); });
     return c;
@@ -2542,14 +2597,31 @@ REGRAS DO FORMATO
   // duração total do vídeo (campo "1:10" ou "70"); vazio = a soma dos stories. Se passar do total dos stories, eles repetem do começo.
   const parseDur = v => { v = String(v || '').trim().replace(',', '.'); if (!v) return 0; const m = v.split(':').map(Number); if (m.some(x => !isFinite(x) || x < 0)) return 0;
     const sec = m.length === 1 ? m[0] : m.length === 2 ? m[0]*60 + m[1] : m[0]*3600 + m[1]*60 + m[2]; return clamp(sec, 0, 3600); };
-  const vSlots = (n, T, F, D) => D ? Math.max(1, Math.ceil(D / (T + F))) : n;
-  const vTotal = (n, T, F, D) => D || n*T + Math.max(0, n - 1)*F;
-  const vParams = (cnt, A = audio) => {
+  // vídeos carregados: trecho usado (início/fim em s) e duração do clipe
+  const vidEnd = v => v.end > 0 ? clamp(v.end, (v.start || 0) + 0.3, v.dur) : v.dur;
+  const vidLen = v => Math.max(0.3, vidEnd(v) - (v.start || 0));
+  const slideDur = (sl, T) => sl.vid && sl.vid.clip ? vidLen(sl.vid) : T;
+  // linha do tempo: cada story fica `d` s e faz a transição de F s para o próximo (com D, repete do começo até completar)
+  function vPlan(list, T, F, D){
+    const n = list.length, slots = []; let st = 0;
+    for (let j = 0; j < 3000; j++){
+      if (!D && j >= n) break;
+      const k = j % n, d = slideDur(list[k], T);
+      slots.push({ k, st, d }); st += d + F;
+      if (D && st >= D) break;
+    }
+    const last = slots[slots.length - 1];
+    return { slots, total: D || (last ? last.st + last.d : 0) };
+  }
+  const vParams = (cnt, A = audio, lst = null) => {
     const D = parseDur($('#vDur').value);
     const type = $('#vType').value, F = type === 'cut' ? 0 : clamp(+$('#vFade').value || 3, 0.2, 10);
     let T = clamp(+$('#vHold').value || 5, 0.5, 60);
     const fit = !!(A.buf && $('#aFit').checked && !D), n = cnt ?? vList().length;
-    if (fit && n) T = Math.max(1, (aLen(A) - (n - 1)*F) / n);
+    if (fit && n){
+      const clips = lst ? lst.filter(sl => sl.vid && sl.vid.clip) : [], free = n - clips.length;
+      if (free > 0) T = Math.max(1, (aLen(A) - (n - 1)*F - clips.reduce((a, sl) => a + vidLen(sl.vid), 0)) / free);
+    }
     return { type, T, F, q: +$('#vQ').value, fit, D };
   };
   let vBatch = false;
@@ -2559,7 +2631,7 @@ REGRAS DO FORMATO
     syncProj();
     const list = projects.filter(p => p.slides.length), mime = vidMime(list.some(p => audioOf(p).buf)), { type, F, q } = vParams(1), fit = !!($('#aFit').checked && list.some(p => audioOf(p).buf));
     let total = 0, cards = 0;
-    list.forEach(p => { const n = p.slides.length, { T, D } = vParams(n, audioOf(p)); total += vTotal(n, T, F, D); cards += n; });
+    list.forEach(p => { const n = p.slides.length, { T, D } = vParams(n, audioOf(p), p.slides); total += vPlan(p.slides, T, F, D).total; cards += n; });
     $('#vFadeL').hidden = type === 'cut'; $('#vScopeL').hidden = true;
     $('#vHold').disabled = fit;
     const min = Math.floor(total / 60), sec = Math.round(total % 60);
@@ -2577,8 +2649,8 @@ REGRAS DO FORMATO
       if (audio.buf){ $('#aSel').textContent = `Trecho: ${fmtTime(aStartVal())} → ${fmtTime(aEndVal())} · ${Math.round(aLen())} s`; drawWave(); }
       updateBatchInfo(); return;
     }
-    const n = vList().length, { type, T, F, q, fit, D } = vParams(), [VW, VH] = videoDims(q), mime = vidMime();
-    const total = vTotal(n, T, F, D), slots = vSlots(n, T, F, D);
+    const vl = vList(), n = vl.length, { type, T, F, q, fit, D } = vParams(undefined, audio, vl), [VW, VH] = videoDims(q), mime = vidMime();
+    const { total, slots: slotList } = vPlan(vl, T, F, D), slots = slotList.length;
     $('#vFadeL').hidden = type === 'cut';
     $('#vScopeL').hidden = !(pickMode && picked.size);
     if (fit) hold.value = Math.round(T*10)/10;
@@ -2620,46 +2692,112 @@ REGRAS DO FORMATO
 
   async function makeVideo(opts = {}){
     const prev = !!opts.preview;   // prévia: só toca na tela (com o som), sem gravar nem baixar
-    const A = opts.audio || audio, mime = prev ? 'preview' : vidMime(!!A.buf), list = opts.list || vList(); if (!mime || !list.length) return null;
-    const { type, T, F, q: q0, D } = vParams(list.length, A), q = prev ? 540 : q0, n = list.length, total = vTotal(n, T, F, D), slots = vSlots(n, T, F, D), pre = opts.prefix || '';
+    const list = opts.list || vList(), A = opts.audio || audio;
+    const hasVidSound = list.some(sl => sl.vid && sl.vid.vol > 0);
+    const mime = prev ? 'preview' : vidMime(!!A.buf || hasVidSound); if (!mime || !list.length) return null;
+    const { type, T, F, q: q0, D } = vParams(list.length, A, list), q = prev ? 540 : q0, n = list.length, pre = opts.prefix || '';
+    const { slots, total } = vPlan(list, T, F, D);
     $('#vGo').hidden = $('#vPrev').hidden = true; $('#vCancel').hidden = false; $('#vCancel').textContent = prev ? '⏹ Parar prévia' : 'Cancelar'; $('#vDone').hidden = true; $('#vidOut').hidden = true; vidCanvas.hidden = false;
     $('#vStatus').textContent = pre + 'Preparando os stories…';
     await document.fonts.ready;
     const { VW, VH, frames } = inProject(opts.proj, () => { const [VW, VH] = videoDims(q); return { VW, VH, frames: list.map(sl => slideFrame(sl, VW, VH)) }; });
     vidCanvas.width = VW; vidCanvas.height = VH;
     const x = vidCanvas.getContext('2d');
+    // stories com vídeo: o quadro é redesenhado a cada tick com o frame atual do vídeo
+    const vstate = new Map(), liveCv = new Map();
+    const slotVid = j => list[slots[j].k].vid;
+    const vElOf = j => {
+      let st = vstate.get(j); if (st) return st;
+      const v = slotVid(j); if (!v) return null;
+      const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = v.url; el.currentTime = v.start || 0;
+      st = { el, started:false }; vstate.set(j, st); return st;
+    };
+    const vidAt = (j, t) => {   // posição do vídeo no instante t da gravação
+      const v = slotVid(j), rel = Math.max(0, t - slots[j].st), len = vidLen(v);
+      return (v.start || 0) + (v.clip ? Math.min(rel, len - 0.05) : rel % len);
+    };
+    const liveFrame = j => {
+      const k = slots[j].k, sl = list[k], st = vElOf(j);
+      if (!st || st.el.readyState < 2) return frames[k];
+      let c = liveCv.get(k); if (!c){ c = document.createElement('canvas'); c.width = VW; c.height = VH; liveCv.set(k, c); }
+      const si = sl.img, sb = sl.blur;
+      try { sl.img = st.el; sl.blur = null; inProject(opts.proj, () => slideFrame(sl, VW, VH, c)); } finally { sl.img = si; sl.blur = sb; }
+      return c;
+    };
+    const frameOf = j => slotVid(j) ? liveFrame(j) : frames[slots[j].k];
+    // liga/desliga os <video> perto do momento de cada story e mantém o sincronismo
+    const tickVideos = t => {
+      let cj = 0; slots.forEach((sl, j) => { if (sl.st <= t) cj = j; });
+      for (let j = Math.max(0, cj - 1); j <= Math.min(slots.length - 1, cj + 2); j++){
+        const v = slotVid(j); if (!v) continue;
+        const st = vElOf(j), el = st.el;
+        if (t >= slots[j].st && t < slots[j].st + slots[j].d + F + 0.1){
+          const want = vidAt(j, t), end = vidEnd(v);
+          if (!st.started){ el.currentTime = want; st.started = true; }
+          if (v.clip && want >= end - 0.06) el.pause();
+          else { if (el.paused) el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.4) el.currentTime = want; }
+        }
+      }
+      for (const [j, st] of vstate) if (j < cj - 1){ st.el.pause(); st.el.removeAttribute('src'); st.el.load(); vstate.delete(j); }
+    };
+    const pauseVideos = () => vstate.forEach(st => st.el.pause());
     const paintAt = t => {
-      const seg = T + F, i = Math.min(Math.floor(t / seg), slots - 1), pos = t - i*seg, fa = frames[i % n], fb = frames[(i + 1) % n];
+      let j = 0; for (let m = 0; m < slots.length; m++) if (slots[m].st <= t) j = m;
+      const sl = slots[j], pos = t - sl.st, last = j === slots.length - 1;
       x.globalAlpha = 1;
-      if (i === slots - 1 || pos < T || !F){ x.drawImage(fa, 0, 0); return i % n; }
-      const a = (pos - T) / F, e = a*a*(3 - 2*a);          // suavizado
+      if (last || pos < sl.d || !F){ x.drawImage(frameOf(j), 0, 0); return sl.k; }
+      const a = (pos - sl.d) / F, e = a*a*(3 - 2*a), fa = frameOf(j), fb = frameOf(j + 1);   // suavizado
       if (type === 'black'){
         x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
         x.globalAlpha = e < .5 ? 1 - e*2 : (e - .5)*2; x.drawImage(e < .5 ? fa : fb, 0, 0);
       } else { x.drawImage(fa, 0, 0); x.globalAlpha = e; x.drawImage(fb, 0, 0); }
-      x.globalAlpha = 1; return i % n;
+      x.globalAlpha = 1; return sl.k;
     };
+    // prepara os primeiros vídeos (carrega e posiciona) antes de começar
+    for (let j = 0; j < Math.min(slots.length, 3); j++){
+      const st = slotVid(j) && vElOf(j);
+      if (st && j === 0) await Promise.race([new Promise(r => { if (st.el.readyState >= 2) r(); else st.el.addEventListener('loadeddata', r, { once:true }); }), new Promise(r => setTimeout(r, 4000))]);
+    }
     paintAt(0);
     stopAudioPreview();
     const stream = prev ? { getTracks: () => [] } : vidCanvas.captureStream(30);
-    // áudio de fundo: toca a música num AudioContext e mistura a faixa no vídeo
-    let actx = null, src = null;
-    if (A.buf){
+    // áudio: música de fundo + som dos vídeos, mixados num AudioContext (e gravados juntos)
+    let actx = null, src = null, t0 = 0;
+    if (A.buf || hasVidSound){
       actx = new (window.AudioContext || window.webkitAudioContext)();
       await actx.resume().catch(() => {});
-      const dest = actx.createMediaStreamDestination(), g = actx.createGain(), off = aStartVal(A);
-      const vol = +$('#aVol').value / 100, t0 = actx.currentTime + 0.05;
-      src = actx.createBufferSource(); src.buffer = A.buf;
-      const segLen = aLen(A), looping = segLen + 0.02 < total;
-      if (looping){ src.loop = true; src.loopStart = off; src.loopEnd = off + segLen; }
-      if ($('#aFade').checked){
-        const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
-        g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
-        g.gain.setValueAtTime(vol, t0 + total - fo); g.gain.linearRampToValueAtTime(0, t0 + total);
-      } else g.gain.value = vol;
-      src.connect(g).connect(prev ? actx.destination : dest);
+      const dest = actx.createMediaStreamDestination(), out = prev ? actx.destination : dest;
       if (!prev) stream.addTrack(dest.stream.getAudioTracks()[0]);
-      if (looping) src.start(t0, off); else src.start(t0, off, segLen);
+      const vbufs = new Map();
+      for (const sl of list) if (sl.vid && sl.vid.vol > 0 && !vbufs.has(sl.vid)){
+        $('#vStatus').textContent = pre + 'Lendo o som dos vídeos…';
+        try { vbufs.set(sl.vid, await actx.decodeAudioData(await sl.vid.file.arrayBuffer())); } catch { vbufs.set(sl.vid, null); }
+      }
+      t0 = actx.currentTime + 0.05;
+      // fonte de silêncio durante todo o vídeo: assim a faixa de áudio não termina antes do vídeo quando só alguns stories têm som
+      const keep = actx.createConstantSource(); keep.offset.value = 0; keep.connect(out); keep.start(t0); keep.stop(t0 + total + 0.4);
+      if (A.buf){
+        const g = actx.createGain(), off = aStartVal(A), vol = +$('#aVol').value / 100;
+        src = actx.createBufferSource(); src.buffer = A.buf;
+        const segLen = aLen(A), looping = segLen + 0.02 < total;
+        if (looping){ src.loop = true; src.loopStart = off; src.loopEnd = off + segLen; }
+        if ($('#aFade').checked){
+          const fi = Math.min(1, total/6), fo = Math.min(2.5, total/4);
+          g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + fi);
+          g.gain.setValueAtTime(vol, t0 + total - fo); g.gain.linearRampToValueAtTime(0, t0 + total);
+        } else g.gain.value = vol;
+        src.connect(g).connect(out);
+        if (looping) src.start(t0, off); else src.start(t0, off, segLen);
+      }
+      // som de cada vídeo: entra quando o story começa e some junto com a transição
+      slots.forEach(sl => {
+        const v = list[sl.k].vid, buf = v && vbufs.get(v); if (!buf) return;
+        const g = actx.createGain(), s2 = actx.createBufferSource(), a0 = t0 + sl.st, a1 = a0 + sl.d, len = vidLen(v), off = v.start || 0;
+        s2.buffer = buf; s2.connect(g).connect(out);
+        g.gain.setValueAtTime(v.vol, a0); g.gain.setValueAtTime(v.vol, a1); g.gain.linearRampToValueAtTime(0, a1 + F);
+        if (v.clip){ s2.start(a0, off, len); } else if (len < sl.d){ s2.loop = true; s2.loopStart = off; s2.loopEnd = off + len; s2.start(a0, off); s2.stop(a1 + F); }
+        else { s2.start(a0, off, sl.d + F); }
+      });
     }
     const clockNow = () => actx ? actx.currentTime : performance.now() / 1000;
     const rec = prev ? { state:'recording', pause(){}, resume(){}, start(){}, stop(){ this.state = 'inactive'; } } : new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: q >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: 192_000 });
@@ -2668,7 +2806,7 @@ REGRAS DO FORMATO
     let elapsed = 0, last = clockNow(), paused = false, cancelled = false;
     vjob = { preview:prev, cancel(){ cancelled = true; } };
     const onVis = async () => {
-      if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; if (actx) await actx.suspend(); }
+      if (document.hidden && rec.state === 'recording'){ rec.pause(); paused = true; pauseVideos(); if (actx) await actx.suspend(); }
       else if (!document.hidden && paused){ if (actx) await actx.resume(); last = clockNow(); rec.resume(); paused = false; }
     };
     document.addEventListener('visibilitychange', onVis);
@@ -2680,7 +2818,7 @@ REGRAS DO FORMATO
         const now = clockNow();
         if (!paused) elapsed += now - last;
         last = now;
-        const t = Math.min(elapsed, total), i = paintAt(t);
+        const t = Math.min(elapsed, total); if (!paused) tickVideos(t); const i = paintAt(t);
         $('#vBar').style.width = (100 * t / total) + '%';
         $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
           : prev ? `▶ Prévia… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`
@@ -2691,6 +2829,7 @@ REGRAS DO FORMATO
       tick();
     });
     document.removeEventListener('visibilitychange', onVis);
+    pauseVideos(); vstate.forEach(st => { st.el.removeAttribute('src'); st.el.load(); }); vstate.clear();
     if (rec.state !== 'inactive') rec.stop();
     await stopped; stream.getTracks().forEach(t => t.stop()); vjob = null;
     if (actx){ try { src.stop(); } catch {} actx.close(); }
@@ -2873,7 +3012,7 @@ REGRAS DO FORMATO
   })();
   const pidOf = im => im._pid ||= 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const storedPids = new Set();
-  const blobOf = im => im instanceof HTMLCanvasElement ? new Promise(r => im.toBlob(r, 'image/jpeg', .95)) : fetch(im.src).then(r => r.blob());
+  const blobOf = im => im.file instanceof Blob ? Promise.resolve(im.file) : im instanceof HTMLCanvasElement ? new Promise(r => im.toBlob(r, 'image/jpeg', .95)) : fetch(im.src).then(r => r.blob());
   async function persistImgs(list){
     const ok = new Set();
     for (const im of list){
@@ -2889,6 +3028,7 @@ REGRAS DO FORMATO
   const newProject = (name, fmt = 'story', sls = null) => ({ name, format:fmt, cur:0, logo:null, slides: sls || [newSlide()] });
   function syncProj(){ const p = projects[active]; if (p){ p.slides = slides; p.format = format; p.cur = cur; p.logo = logo; } }
   const slideOut = (s, ref) => ({ bg:s.bg, note:s.note, card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, items:s.items,
+    vid: s.vid && ref(s.vid) ? { id:ref(s.vid), name:s.vid.name, dur:s.vid.dur, start:s.vid.start, end:s.vid.end, vol:s.vid.vol, clip:!!s.vid.clip } : undefined,
     img:ref(s.img), ph:s.ph, blurBg:s.blurBg, panels: s.panels?.map(q => ({ img:ref(q.img), x:q.x, y:q.y, s:q.s })) });
   function slideIn(s){
     const sl = Object.assign(newSlide(s.bg || '#000000'), { note:s.note || '', card:!!s.card, cardImg:!!s.cardImg, sign:!!s.sign, look:s.look, np:s.np, fade:s.fade, panels: s.look === 'trio' ? emptyPanels(s.np || 3) : undefined, items:(s.items || []).map(it => ({ ...baseItem(), ...it })) });
@@ -2904,7 +3044,7 @@ REGRAS DO FORMATO
       if (imgsLoading){ scheduleSave(); return; }
       syncProj();
       const seq = ++saveSeq, imgs = new Set();
-      projects.forEach(pr => { if (pr.logo?.img) imgs.add(pr.logo.img); pr.slides.forEach(sl => { if (sl.img) imgs.add(sl.img); (sl.panels || []).forEach(q => q.img && imgs.add(q.img)); }); });
+      projects.forEach(pr => { if (pr.logo?.img) imgs.add(pr.logo.img); pr.slides.forEach(sl => { if (sl.img) imgs.add(sl.img); if (sl.vid) imgs.add(sl.vid); (sl.panels || []).forEach(q => q.img && imgs.add(q.img)); }); });
       let ok = new Set(); try { ok = await persistImgs([...imgs]); } catch {}
       if (seq !== saveSeq) return;   // veio uma alteração mais nova enquanto salvava
       const ref = im => im && ok.has(im._pid) ? im._pid : null;
@@ -2940,6 +3080,7 @@ REGRAS DO FORMATO
       for (let pi = 0; pi < orig.length; pi++) for (let i = 0; i < orig[pi].length; i++){
         const o = d[pi]?.slides[i], sl = orig[pi][i]; if (!o) continue;
         if (o.img){ const im = await load(o.img); if (im) sl.img = im; }
+        if (o.vid && sl.img){ try { const b = await IDB.get(o.vid.id); if (b){ sl.vid = { file:b, url:URL.createObjectURL(b), name:o.vid.name || 'video', dur:o.vid.dur, start:o.vid.start || 0, end:o.vid.end || 0, vol:o.vid.vol ?? 1, clip:!!o.vid.clip, _pid:o.vid.id }; storedPids.add(o.vid.id); } } catch {} }
         if (sl.panels && o.panels) for (let k = 0; k < sl.panels.length; k++) if (o.panels[k]?.img){ const im = await load(o.panels[k].img); if (im) sl.panels[k].img = im; }
       }
     } finally { imgsLoading = false; }
@@ -2985,7 +3126,7 @@ REGRAS DO FORMATO
     $('#format').value = format; syncLogoUI(); buildStrip(); fit(); commit(); updateUndoUI(); updateProjLabel();
   }
   function activate(i){ syncProj(); if (i === active || !projects[i]) return; active = i; loadProject(projects[i]); }
-  const cloneSlide = sl => Object.assign(newSlide(sl.bg), { img:sl.img, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items:JSON.parse(JSON.stringify(sl.items)) });
+  const cloneSlide = sl => Object.assign(newSlide(sl.bg), { img:sl.img, vid:sl.vid ? { ...sl.vid } : null, note:sl.note, blurBg:sl.blurBg, ph:{ ...sl.ph }, card:sl.card, cardImg:sl.cardImg, sign:sl.sign, look:sl.look, np:sl.np, fade:sl.fade, panels:copyPanels(sl.panels), items:JSON.parse(JSON.stringify(sl.items)) });
   function drawThumbIn(p, i, cv, th){
     const sl = p.slides[i], sf = format, sg = logo; format = p.format; logo = p.logo;
     try {
@@ -3090,7 +3231,7 @@ REGRAS DO FORMATO
     else if (act === 'photos'){ activate(pi); cur = 0; $('#photosBtn').click(); }
     else if (act === 'addcard'){ activate(pi); cur = slides.length - 1; addSlide(); }
     else if (act === 'clrtxt'){ activate(pi); checkpoint(); slides.forEach(sl => sl.items = []); selected = null; buildStrip(); render(); toastAct(`Textos apagados em "${p.name}"`, 'Desfazer', undo); }
-    else if (act === 'clrimg'){ activate(pi); checkpoint(); slides.forEach(sl => { sl.img = null; sl.blur = null; sl.panels?.forEach(q => q.img = null); }); buildStrip(); render(); toastAct(`Fotos tiradas de "${p.name}"`, 'Desfazer', undo); }
+    else if (act === 'clrimg'){ activate(pi); checkpoint(); slides.forEach(sl => { sl.img = null; sl.blur = null; sl.vid = null; sl.panels?.forEach(q => q.img = null); }); buildStrip(); render(); toastAct(`Fotos tiradas de "${p.name}"`, 'Desfazer', undo); }
     else if (act === 'video'){ activate(pi); openVideo(); }
     else if (act === 'save'){ activate(pi); $('#saveAllBtn').click(); }
     else if (act === 'dup'){
