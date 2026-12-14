@@ -596,13 +596,17 @@
     c.drawImage(logo.img, R.x, R.y, R.w, R.h); c.restore();
     if (display && logoDrag){ c.save(); c.setLineDash([8, 6]); c.lineWidth = 2; c.strokeStyle = '#fff'; c.strokeRect(R.x, R.y, R.w, R.h); c.restore(); }
   }
-  function drawScene(c, sl, s, display){
-    if (sl.card) drawCardBase(c, sl, display, s); else if (isTrio(sl)) drawTrioBase(c, sl, display); else drawBase(c, sl);
+  const drawSceneBase = (c, sl, s, display) => { if (sl.card) drawCardBase(c, sl, display, s); else if (isTrio(sl)) drawTrioBase(c, sl, display); else drawBase(c, sl); };
+  // textos, assinatura e logo (a camada de cima); separada para poder ser guardada pronta quando o fundo é um vídeo
+  function drawOverlay(c, sl, s, display){
     flatText = !!sl.card || (!sl.img && !isTrio(sl));   // sombra só ajuda a ler em cima de foto; em fundo liso ela só borra as letras
     for (const it of sl.items){ if (display && it === editing) continue; drawItem(c, it, it.x*W, it.y*H, it.rot, s); }
     flatText = false;
     if (sl.sign) drawSign(c, sl);
     drawLogo(c, display);
+  }
+  function drawScene(c, sl, s, display){
+    drawSceneBase(c, sl, s, display); drawOverlay(c, sl, s, display);
     if (display && guide){
       c.save(); c.strokeStyle = 'rgba(255,214,10,.9)'; c.lineWidth = 1.5/s; c.beginPath();
       if (guide.x){ c.moveTo(W/2, 0); c.lineTo(W/2, H); }
@@ -2818,12 +2822,30 @@ REGRAS DO FORMATO
       const v = slotVid(j), rel = Math.max(0, t - slots[j].st), len = vidLen(v);
       return (v.start || 0) + (isClip(v) ? Math.min(rel, len - 0.05) : rel % len);
     };
+    // camada de cima (textos/logo) desenhada uma vez por story; por quadro só o fundo (vídeo) é redesenhado
+    const overlays = new Map();
+    const overlayOf = k => {
+      let o = overlays.get(k); if (o) return o;
+      const sl = list[k]; o = document.createElement('canvas'); o.width = VW; o.height = VH;
+      const x = o.getContext('2d');
+      inProject(proj, () => withDims(sl, () => { const kk = Math.min(VW/W, VH/H); x.setTransform(kk, 0, 0, kk, (VW - W*kk)/2, (VH - H*kk)/2); drawOverlay(x, sl, kk, false); }));
+      overlays.set(k, o); return o;
+    };
     const liveFrame = j => {
       const k = slots[j].k, sl = list[k], st = vElOf(j);
       if (!st || st.el.readyState < 2) return frames[k];
       let c = liveCv.get(k); if (!c){ c = document.createElement('canvas'); c.width = VW; c.height = VH; liveCv.set(k, c); }
-      const si = sl.img, sb = sl.blur;
-      try { sl.img = st.el; sl.blur = null; inProject(proj, () => slideFrame(sl, VW, VH, c)); } finally { sl.img = si; sl.blur = sb; }
+      const si = sl.img, sb = sl.blur, ov = overlayOf(k);
+      st.n = (st.n || 0) + 1; if (st.n % 10 === 1) st.blurC = null;   // o desfoque do fundo é refeito de vez em quando, não a cada quadro
+      try {
+        sl.img = st.el; sl.blur = st.blurC || null;
+        inProject(proj, () => withDims(sl, () => {
+          const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, VW, VH);
+          const kk = Math.min(VW/W, VH/H); x.setTransform(kk, 0, 0, kk, (VW - W*kk)/2, (VH - H*kk)/2);
+          drawSceneBase(x, sl, kk, false); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(ov, 0, 0);
+        }));
+        st.blurC = sl.blur;
+      } finally { sl.img = si; sl.blur = sb; }
       return c;
     };
     const frameOf = j => slotVid(j) ? liveFrame(j) : frames[slots[j].k];
@@ -2838,7 +2860,7 @@ REGRAS DO FORMATO
           const st = vElOf(j), el = st.el;
           if (t >= slots[j].st && t < slots[j].st + slots[j].d + F + 0.1){
             const want = vidAt(j, t), end = vidEnd(v);
-            if (!st.started){ el.currentTime = want; st.started = true; }
+            if (!st.started){ if (Math.abs(el.currentTime - want) > 0.15) el.currentTime = want; st.started = true; }
             if (isClip(v) && want >= end - 0.06) el.pause();
             else { if (el.paused) el.play().catch(() => {}); if (Math.abs(el.currentTime - want) > 0.4) el.currentTime = want; }
           }
@@ -2967,6 +2989,7 @@ REGRAS DO FORMATO
     document.addEventListener('visibilitychange', onVis);
     rec.start(1000);
     last = clockNow();
+    let nextAt = performance.now();
     await new Promise(done => {
       const tick = () => {
         if (cancelled) return done();
@@ -2978,7 +3001,8 @@ REGRAS DO FORMATO
         $('#vStatus').textContent = paused ? '⏸ Pausado — volte para esta aba para continuar'
           : pre + `⏺ Gravando… ${Math.floor(t)} s de ${Math.round(total)} s · story ${i + 1} de ${n}`;
         if (elapsed >= total + 0.25) return done();
-        setTimeout(tick, 1000/30);
+        nextAt += 1000/30; const wait = nextAt - performance.now(); if (wait < -80) nextAt = performance.now();   // cadência fixa de 30 quadros/s (desconta o tempo gasto desenhando)
+        setTimeout(tick, Math.max(0, wait));
       };
       tick();
     });
@@ -3054,13 +3078,15 @@ REGRAS DO FORMATO
     const actx = PL.actx, x = plCtx2d();
     PL.tp = PL.t; PL.t0 = actx.currentTime + 0.05; PL.nodes = scheduleMix(actx, actx.destination, S, audio, PL.tp, PL.t0);
     PL.playing = true; $('#vPrev').textContent = '⏸ Pausar'; $('#vStatus').textContent = '';
+    let nextAt = performance.now();
     const loop = () => {
       if (!PL.playing) return;
       const t = PL.tp + Math.max(0, actx.currentTime - PL.t0); PL.t = Math.min(t, S.total);
       S.tickVideos(PL.t); const k = S.paintTo(x, PL.t); plHead();
       $('#vStatus').textContent = `▶ story ${k + 1} de ${S.list.length}`;
       if (t >= S.total){ plPause(true); return; }
-      PL.timer = setTimeout(loop, 1000/30);
+      nextAt += 1000/30; const wait = nextAt - performance.now(); if (wait < -80) nextAt = performance.now();
+      PL.timer = setTimeout(loop, Math.max(0, wait));
     };
     loop();
   }
