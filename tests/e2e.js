@@ -242,6 +242,15 @@ const ok = (c, m) => { console.log((c ? '  ok  ' : ' FALHA ') + m); if (!c) fail
   await page.click('#tlReset'); await page.waitForTimeout(200);
   ok((await page.textContent('#vInfo')) === info0, '"Tempos iguais" desfaz os tempos individuais');
   await page.keyboard.press('Escape');
+  console.log('Som dos vídeos no modal');
+  if (await page.isVisible('#bdClose')) await page.click('#bdClose');
+  await page.click('.thumb >> nth=0'); await page.click('#videoBtn'); await page.waitForSelector('#videoModal.open');
+  ok(await page.isVisible('#vSndBox') && await page.isChecked('#vSndOn'), 'o modal mostra "Usar o som original dos vídeos" ligado');
+  await page.evaluate(() => document.querySelector('#vSndOn').click()); await page.waitForTimeout(200);
+  ok(!(await page.isChecked('#vSndOn')), 'dá para desligar o som dos vídeos');
+  await page.evaluate(() => document.querySelector('#vSndOn').click()); await page.waitForTimeout(200);
+  ok(await page.isChecked('#vSndOn'), 'e ligar de novo');
+  await page.keyboard.press('Escape');
   ok(errs.length === 0, 'sem erros de JavaScript' + (errs.length ? ': ' + errs[0] : ''));
   await browser.close();
   console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');

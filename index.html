@@ -357,6 +357,11 @@
       <label>Qualidade
         <select id="vQ"><option value="1080">Alta (1080p)</option><option value="720">Média (720p, arquivo menor)</option></select></label>
       <label class="chk" id="vScopeL" style="justify-content:flex-start"><input type="checkbox" id="vScope"> Só os stories selecionados</label>
+      <div class="vaudio" id="vSndBox" hidden>
+        <div class="vrow"><b>🎞 Som dos vídeos</b><span class="muted" id="vSndInfo"></span></div>
+        <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="vSndOn" checked> Usar o som original dos vídeos</label>
+        <label>Volume <span class="vrange"><input type="range" id="vSndVol" min="0" max="100" value="100"><span id="vSndVolV">100%</span></span></label>
+      </div>
       <div class="vaudio">
         <div class="vrow"><b>🎵 Áudio de fundo</b><span class="muted" id="aName">nenhum</span></div>
         <label id="aForL" hidden>Música do carrossel <select id="aFor"></select></label>

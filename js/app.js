@@ -2652,7 +2652,7 @@ REGRAS DO FORMATO
     $('#vGo').disabled = !mime || !list.length;
   }
   function updateVideoInfo(){
-    readAudioInputs(); plDirty();
+    readAudioInputs(); plDirty(); syncVidSound();
     const hold = $('#vHold'), D0 = parseDur($('#vDur').value), willFit = !!(audio.buf && $('#aFit').checked && !D0);
     $('#aFit').disabled = !!D0;
     if (willFit && !hold.disabled) hold.dataset.prev = hold.value;            // guarda o tempo manual
@@ -2967,6 +2967,24 @@ REGRAS DO FORMATO
     };
     loop();
   }
+  // som original dos vídeos: liga/desliga e volume (vale para todos os stories com vídeo; o ajuste fino por story fica em Foto → Vídeo do story)
+  const sndVids = () => (vBatch ? projects.flatMap(p => p.slides) : vList()).filter(sl => sl.vid).map(sl => sl.vid);
+  function syncVidSound(){
+    syncProj(); const vids = sndVids(), box = $('#vSndBox'); box.hidden = !vids.length; if (!vids.length) return;
+    const on = vids.some(v => v.vol > 0), mx = Math.max(...vids.map(v => v.vol));
+    if (document.activeElement !== $('#vSndOn')) $('#vSndOn').checked = on;
+    if (on && document.activeElement !== $('#vSndVol')) $('#vSndVol').value = Math.round(mx * 100);
+    $('#vSndVolV').textContent = $('#vSndVol').value + '%';
+    const mute = vids.filter(v => v.noAudio).length;
+    $('#vSndInfo').textContent = `${vids.length} ${vids.length > 1 ? 'vídeos' : 'vídeo'}` + (mute ? ` · 🔇 ${mute} sem som no arquivo` : '');
+  }
+  const setVidSound = () => {
+    const on = $('#vSndOn').checked, v = clamp(+$('#vSndVol').value / 100, 0, 1) || (on ? 1 : 0);
+    if (on && !+$('#vSndVol').value) $('#vSndVol').value = 100;
+    sndVids().forEach(x => { x.vol = on ? v : 0; });
+    scheduleCommit(); scheduleSave(); updateVideoInfo();
+  };
+  $('#vSndOn').onchange = setVidSound; $('#vSndVol').oninput = () => { $('#vSndOn').checked = true; setVidSound(); };
   const plToggle = () => PL.playing ? plPause() : plPlay();
   $('#vPrev').onclick = plToggle;
   document.addEventListener('visibilitychange', () => { if (document.hidden) plPause(); });
