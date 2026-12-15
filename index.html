@@ -118,6 +118,7 @@
     <summary>Foto</summary>
     <div class="btns">
       <button class="btn sm" id="slidePhotoBtn">📷 Foto</button>
+      <button class="btn sm" id="cropPhotoBtn" title="Corta as bordas da foto (ou da imagem colada)">✂️ Recortar</button>
       <button class="btn sm" id="removePhotoBtn">✕ Tirar foto</button>
       <button class="btn sm" id="slideVideoBtn" title="Carrega um vídeo (ou vários de uma vez) nos stories; os textos ficam por cima. Também dá para arrastar arquivos para a tela.">🎞 Vídeo</button>
     </div>
@@ -351,6 +352,23 @@
     <button class="btn" data-close>Voltar e ajustar</button>
     <button class="btn primary" id="exGo">⬇ Baixar</button>
   </div>
+</div></div>
+
+<!-- Recorte da foto -->
+<div class="modal" id="cropModal"><div class="card crop-card">
+  <div class="card-h"><b>✂️ Recortar foto</b><button class="x" data-close>✕</button></div>
+  <div class="crop-ratios" id="cropRatios">
+    <button class="chip sm on" data-r="free">Livre</button>
+    <button class="chip sm" data-r="screen" id="cropScreen">Tela</button>
+    <button class="chip sm" data-r="1">1:1</button>
+    <button class="chip sm" data-r="0.8">4:5</button>
+    <button class="chip sm" data-r="0.75">3:4</button>
+    <button class="chip sm" data-r="1.7778">16:9</button>
+  </div>
+  <div id="cropWrap"><div id="cropStage"><div id="cropClip"><canvas id="cropCv"></canvas><div id="cropShade"></div></div><div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div></div></div>
+  <div class="muted crop-tip">Arraste o quadro para mudar o lugar e as bolinhas para mudar o tamanho. <span id="cropInfo"></span></div>
+  <div class="row-l"><button class="btn" id="cropReset" title="Volta a foto inteira">Sem recorte</button><span class="sp"></span>
+    <button class="btn" data-close>Cancelar</button><button class="btn primary" id="cropGo">✂️ Aplicar recorte</button></div>
 </div></div>
 
 <!-- Vídeo -->

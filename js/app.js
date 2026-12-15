@@ -739,6 +739,7 @@
     if ($('#formatM').value !== format){ $('#formatM').value = format; }
     if (lastOutFmt !== format){ lastOutFmt = format; syncOutUI(); }
     $('#slidePhotoBtn').textContent = sl.img ? '🔄 Trocar foto' : '📷 Carregar foto';
+    $('#cropPhotoBtn').hidden = !sl.img || !!sl.vid || isTrio(sl);
     $('#removePhotoBtn').hidden = !sl.img; $('#photoAdj').hidden = !sl.img; syncVidUI(sl);
     $('#blurLbl').hidden = !!sl.card || format === 'original' || fitOf(sl) !== 'contain'; $('#blurChk').checked = sl.blurBg;
     $('#postSec').hidden = !(sl.card || sl.sign); $('#photoAdj').classList.toggle('card', !!sl.card);
@@ -929,6 +930,97 @@
   fileMany.onchange = () => { if (fileMany.files.length) putImages(fileMany.files, cur); fileMany.value = ''; };
   $('#removePhotoBtn').onclick = () => { S().img = null; S().blur = null; S().vid = null; fit(); };
   $('#fitPhotoBtn').onclick = () => { S().ph = defPh(); render(); toast('Foto redefinida'); };
+
+  // ----- recorte da foto: a foto recortada vira um canvas novo; o original e o retângulo ficam guardados nele para reabrir o recorte -----
+  const crop = { src:null, r:null, ratio:null, k:1, drag:null };
+  const cropCv = $('#cropCv'), cropBox = $('#cropBox');
+  $('#cropPhotoBtn').onclick = () => {
+    const sl = S(); if (!sl.img || sl.vid) return;
+    if (editing) closeEditor();
+    const src = sl.img._orig || sl.img, w = iw(src), h = ih(src);
+    crop.src = src; crop.r = sl.img._crop ? { ...sl.img._crop } : { x:0, y:0, w, h };
+    crop.ratio = null; $$('#cropRatios .chip').forEach(b => b.classList.toggle('on', b.dataset.r === 'free'));
+    $('#cropScreen').textContent = 'Tela (' + ({ story:'9:16', feed:'4:5', retrato:'3:4', square:'1:1' }[format] || 'formato') + ')';
+    openModal('#cropModal');
+    // tamanho de exibição: cabe na janela (no celular a janela vira uma folha embaixo)
+    const card = $('#cropModal .card'), maxW = Math.max(200, card.clientWidth - 64), maxH = Math.max(220, innerHeight * (innerWidth < 760 ? .52 : .6));
+    crop.k = Math.min(maxW / w, maxH / h);
+    const dw = Math.round(w * crop.k), dh = Math.round(h * crop.k), dpr = Math.min(2, devicePixelRatio || 1);
+    cropCv.style.width = dw + 'px'; cropCv.style.height = dh + 'px'; cropCv.width = dw * dpr; cropCv.height = dh * dpr;
+    const c = cropCv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, cropCv.width, cropCv.height);
+    cropDraw();
+  };
+  function cropDraw(){
+    const r = crop.r, k = crop.k;
+    const st = { left: r.x*k + 'px', top: r.y*k + 'px', width: r.w*k + 'px', height: r.h*k + 'px' };
+    Object.assign(cropBox.style, st); Object.assign($('#cropShade').style, st);
+    cropBox.classList.toggle('locked', !!crop.ratio);
+    $('#cropInfo').textContent = `${Math.round(r.w)} × ${Math.round(r.h)} px`;
+  }
+  // maior retângulo com a proporção escolhida, centrado no recorte atual
+  function cropSetRatio(q){
+    crop.ratio = q; if (!q){ cropDraw(); return; }
+    const w0 = iw(crop.src), h0 = ih(crop.src), r = crop.r, cx = r.x + r.w/2, cy = r.y + r.h/2;
+    let w = r.w, h = w / q; if (h > r.h){ h = r.h; w = h * q; }
+    if (w < r.w * .6 && h < r.h * .6){ w = Math.min(w0, h0 * q); h = w / q; }   // não encolhe demais
+    crop.r = { w, h, x: clamp(cx - w/2, 0, w0 - w), y: clamp(cy - h/2, 0, h0 - h) };
+    cropDraw();
+  }
+  $('#cropRatios').onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    $$('#cropRatios .chip').forEach(x => x.classList.toggle('on', x === b));
+    const v = b.dataset.r;
+    cropSetRatio(v === 'free' ? null : v === 'screen' ? W / H : +v);
+  };
+  const cropPt = e => { const b = cropCv.getBoundingClientRect(); return { x: (e.clientX - b.left) / crop.k, y: (e.clientY - b.top) / crop.k }; };
+  cropBox.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    cropBox.setPointerCapture(e.pointerId);
+    crop.drag = { h: e.target.dataset?.h || 'move', p0: cropPt(e), r0: { ...crop.r }, id: e.pointerId };
+  });
+  cropBox.addEventListener('pointermove', e => {
+    const d = crop.drag; if (!d || e.pointerId !== d.id) return;
+    const W0 = iw(crop.src), H0 = ih(crop.src), p = cropPt(e), r0 = d.r0, minS = Math.max(16, Math.min(W0, H0) * .04);
+    const px = clamp(p.x, 0, W0), py = clamp(p.y, 0, H0);
+    let { x, y, w, h } = r0;
+    if (d.h === 'move'){ x = clamp(r0.x + p.x - d.p0.x, 0, W0 - w); y = clamp(r0.y + p.y - d.p0.y, 0, H0 - h); }
+    else if (d.h.length === 2){   // cantos: o canto oposto fica parado
+      const L = d.h.includes('w'), T = d.h.includes('n'), ax = L ? r0.x + r0.w : r0.x, ay = T ? r0.y + r0.h : r0.y;
+      const aw = L ? ax : W0 - ax, ah = T ? ay : H0 - ay;
+      w = Math.abs(px - ax); h = Math.abs(py - ay);
+      if (crop.ratio){ const q = crop.ratio; if (w / Math.max(h, 1) > q) h = w / q; else w = h * q;
+        w = Math.max(minS, Math.min(w, aw, ah * q)); h = w / q; }
+      else { w = clamp(w, minS, aw); h = clamp(h, minS, ah); }
+      x = L ? ax - w : ax; y = T ? ay - h : ay;
+    } else {   // lados (só no recorte livre)
+      let x1 = r0.x + r0.w, y1 = r0.y + r0.h;
+      if (d.h === 'w') x = Math.min(px, x1 - minS); if (d.h === 'e') x1 = Math.max(px, x + minS);
+      if (d.h === 'n') y = Math.min(py, y1 - minS); if (d.h === 's') y1 = Math.max(py, y + minS);
+      w = x1 - x; h = y1 - y;
+    }
+    crop.r = { x, y, w, h }; cropDraw();
+  });
+  const cropEnd = e => { if (crop.drag?.id === e.pointerId){ crop.drag = null; crop.endT = performance.now(); } };
+  // soltar o dedo fora da janela depois de arrastar não pode fechar a janela
+  $('#cropModal').addEventListener('click', e => { if (e.target === e.currentTarget && performance.now() - (crop.endT || 0) < 350) e.stopImmediatePropagation(); }, true);
+  cropBox.addEventListener('pointerup', cropEnd); cropBox.addEventListener('pointercancel', cropEnd);
+  function cropApply(full){
+    const sl = S(), src = crop.src; if (!sl || !src) return;
+    const w0 = iw(src), h0 = ih(src), r = crop.r;
+    const x = Math.round(r.x), y = Math.round(r.y), w = Math.min(w0 - x, Math.round(r.w)), h = Math.min(h0 - y, Math.round(r.h));
+    checkpoint();
+    if (full || (x <= 0 && y <= 0 && w >= w0 && h >= h0)) sl.img = src;   // sem recorte: volta a foto original
+    else {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, x, y, w, h, 0, 0, w, h);
+      cv._orig = src; cv._crop = { x, y, w, h }; sl.img = cv;
+    }
+    sl.blur = null; Object.assign(sl.ph, { s:1, x:0, y:0 });   // o enquadramento volta ao centro (o tamanho da foto mudou)
+    closeModals(); buildStrip(); fit();
+    toast(sl.img === src ? 'Foto inteira de novo' : 'Foto recortada · Ctrl+Z desfaz');
+  }
+  $('#cropGo').onclick = () => cropApply(false);
+  $('#cropReset').onclick = () => cropApply(true);
   $('#blurChk').onchange = e => { S().blurBg = e.target.checked; render(); };
 
   // ----- painel de ajustes da foto -----

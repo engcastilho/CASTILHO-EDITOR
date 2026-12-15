@@ -188,6 +188,28 @@
                    padding:10px; font:13px/1.5 ui-monospace, Consolas, monospace; resize:vertical; }
   .muted { color:var(--muted); font-size:13.5px; line-height:1.5; }
   .row-l { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  /* ---------- recorte da foto ---------- */
+  .crop-ratios { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 8px; }
+  .crop-card { user-select:none; -webkit-user-select:none; }
+  #cropWrap { margin:0 auto; padding:12px; width:fit-content; touch-action:none; }
+  #cropStage { position:relative; }
+  #cropClip { position:relative; overflow:hidden; border-radius:4px; }
+  #cropCv { display:block; }
+  #cropBox, #cropShade { position:absolute; }
+  #cropBox { cursor:move; touch-action:none; }
+  /* a sombra fica numa camada cortada no tamanho da foto; as bolinhas, noutra sem corte (senão as dos cantos somem pela metade) */
+  #cropShade { pointer-events:none; border:2px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,.58);
+             background:linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255,255,255,.4) 33.33%, transparent calc(33.33% + 1px), transparent calc(66.66% - 1px), rgba(255,255,255,.4) 66.66%, transparent calc(66.66% + 1px)),
+                        linear-gradient(to bottom, transparent calc(33.33% - 1px), rgba(255,255,255,.4) 33.33%, transparent calc(33.33% + 1px), transparent calc(66.66% - 1px), rgba(255,255,255,.4) 66.66%, transparent calc(66.66% + 1px)); }
+  #cropBox i { position:absolute; width:20px; height:20px; margin:-11px 0 0 -11px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.6); touch-action:none; }
+  #cropBox i::after { content:''; position:absolute; inset:-12px; }   /* área de toque maior */
+  #cropBox i[data-h="nw"] { left:0; top:0; cursor:nwse-resize; } #cropBox i[data-h="ne"] { left:100%; top:0; cursor:nesw-resize; }
+  #cropBox i[data-h="sw"] { left:0; top:100%; cursor:nesw-resize; } #cropBox i[data-h="se"] { left:100%; top:100%; cursor:nwse-resize; }
+  #cropBox i[data-h="n"], #cropBox i[data-h="s"] { left:50%; width:30px; height:8px; margin:-5px 0 0 -15px; border-radius:6px; cursor:ns-resize; }
+  #cropBox i[data-h="w"], #cropBox i[data-h="e"] { top:50%; width:8px; height:30px; margin:-15px 0 0 -5px; border-radius:6px; cursor:ew-resize; }
+  #cropBox i[data-h="n"] { top:0; } #cropBox i[data-h="s"] { top:100%; } #cropBox i[data-h="w"] { left:0; } #cropBox i[data-h="e"] { left:100%; }
+  #cropBox.locked i[data-h="n"], #cropBox.locked i[data-h="s"], #cropBox.locked i[data-h="w"], #cropBox.locked i[data-h="e"] { display:none; }
+  .crop-tip { margin-top:8px; font-size:12.5px; }
   .row-l .sp { flex:1; }
   .card h3 { margin:20px 0 6px; font-size:15px; }
   .card pre { background:#0f0f15; border:1px solid var(--line); border-radius:10px; padding:10px; white-space:pre-wrap; font:12.5px/1.5 ui-monospace, Consolas, monospace; margin:0; max-height:260px; overflow:auto; }
