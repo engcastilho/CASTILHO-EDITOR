@@ -18,6 +18,7 @@
     legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
     tech:     { label:'Tech',     family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.006, lh:1.16 },
     techleve: { label:'Tech leve', family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.004, lh:1.1 },
+    negrito:  { label:'Negrito',  family:'Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.005, lh:1.3 },
     mono:     { label:'Máquina lisa', family:'"Courier Prime", "Courier New", monospace', weight:400, upper:false, spacing:0, lh:1.24 },
     jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
   };
@@ -85,6 +86,10 @@
                   hint:'resposta a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo "Faça qualquer pergunta"); os outros textos são a resposta, em blocos curtos dentro de caixas',
                   alias:['caixadepergunta','caixinha','perguntas','pergunta','perguntaeresposta','qa','duvidas'],
                   title:{ font:'leve', color:'#34373d', size:.036 }, body:{ font:'mono', color:'#000000', bg:1, shape:'bloco', size:.046 } },
+    caixinha2:  { name:'Caixinha + texto corrido', q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qbg:'#161616', qTop:.1, pgap:1,
+                  hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido, alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
+                  alias:['icaro','icarodecarvalho','textocorrido','consultoria','caixinhatexto','respostalonga','caixinhacomtexto'],
+                  title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'negrito', color:'#ffffff', align:'left', size:.031 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
@@ -250,7 +255,7 @@
       }
       hl.push(hc); if (hl.length > 3) hl.splice(2, hl.length - 2, hl.slice(2).join(' '));
       c.font = fontStr(f, fs); if ('letterSpacing' in c) c.letterSpacing = ls0;
-      const Q = { w:qW, hdr:fs * 1.25 + hl.length * hlh, padT:fs * .95, padB:fs * 1.15, r:fs * .8, hfs, hlh, hl };
+      const Q = { w:qW, hdr:fs * 1.6 + hl.length * hlh, padT:fs * .95, padB:fs * 1.15, r:fs * .8, hfs, hlh, hl };
       Q.h = Q.hdr + Q.padT + lines.length * lh + Q.padB;
       return { lines, starts, ends, jus, widths, fs, lh, boxW, colW:maxW, boxH:Q.h, mw, sq, bw, padX:qPad, padY:0, base, q:Q };
     }
@@ -273,7 +278,7 @@
       } else c.rect(-L.colW/2 - L.padX, top - L.padY, L.colW + 2*L.padX, L.boxH + 2*L.padY);
       c.fillStyle = paint(c, it, L, P.bgc); c.fill();
     }
-    c.fillStyle = Q ? Q_TEXT : paint(c, it, L, P.fill); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = Q ? qTextColor(it) : paint(c, it, L, P.fill); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const shade = !Q && !P.bgc && !flatText;   // no cartão "Post" o texto é chapado, sem sombra
     const passes = Q ? [['transparent',0]] : f.glow ? [[it.color,.55],[it.color2 || it.color,.18]]
       : f.outline && !P.bgc ? [['rgba(0,0,0,.85)',.3],['rgba(0,0,0,.65)',.07]]   // legenda de vídeo: contorno escuro
@@ -308,6 +313,9 @@
   }
   // adesivo "Faça qualquer pergunta": cartão branco, faixa colorida em cima (cor do texto = cor da faixa) e o título nela
   const Q_TEXT = '#262626', Q_HEAD = 'Faça qualquer pergunta', Q_BG = '#3a3a3c';
+  const Q_BGS = [Q_BG, '#161616'], Q_HEADS = [Q_HEAD, 'Consultoria grátis.'];
+  // faixa colorida (rosa, vermelha...): a pergunta sai na mesma cor; faixa cinza/preta/clara: texto escuro
+  const qTextColor = it => { const [r, g, b] = hexToRgb(it.color); return Math.max(r, g, b) - Math.min(r, g, b) > 70 && lum([r, g, b]) < .75 ? it.color : Q_TEXT; };
   function drawQCard(c, it, L, f, s){
     const Q = L.q, x0 = -Q.w/2, y0 = -Q.h/2;
     c.save();
@@ -1766,7 +1774,7 @@
       letterSpacing: (f.spacing*fs) + 'px', textTransform: f.upper ? 'uppercase' : 'none', textAlign: it.q ? 'center' : it.align,
       // no adesivo de pergunta, o texto começa embaixo da faixa do título
       padding: L.q ? `${(L.q.hdr + L.q.padT)*k}px ${L.padX*k}px ${L.q.padB*k}px` : `${L.padY*k}px ${L.padX*k}px`,
-      width: width + 'px', caretColor: L.q ? Q_TEXT : fill,
+      width: width + 'px', caretColor: L.q ? qTextColor(it) : fill,
     });
     ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px';
   }
@@ -1897,7 +1905,7 @@
       const k = norm(o.fonte).replace(/[^a-z]/g, '');
       const map = { classico:'classico', classic:'classico', leve:'leve', fina:'leve', simples:'simples', normal:'simples', regular:'simples', grotesca:'grotesca', grotesk:'grotesca', jakarta:'grotesca', serifa:'serifa', serif:'serifa', elegante:'serifa',
                     moderno:'moderno', modern:'moderno', neon:'neon', maquina:'maquina', maquinadeescrever:'maquina', typewriter:'maquina', forte:'forte', strong:'forte',
-                    maquinalisa:'mono', mono:'mono', courier:'mono', datilografia:'mono' };
+                    maquinalisa:'mono', mono:'mono', courier:'mono', datilografia:'mono', negrito:'negrito', bold:'negrito' };
       if (map[k]) it.font = map[k];
     }
     if (o.pergunta && it.q && !NO_Q.test(norm(o.pergunta))) it.qh = o.pergunta.trim();
@@ -1918,14 +1926,17 @@
   }
   const NO_Q = /^(nao|sem|nenhum|off|false)\b/;
   // caixa de perguntas: o adesivo no alto e as caixas de resposta logo abaixo, uma colada na outra; diminui a letra se não couber
-  function stackQ(sl){
+  function stackQ(sl, T = {}){
     withDims(sl, () => {
       const q = sl.items.find(it => it.q), ans = sl.items.filter(it => !it.q && it._pos == null);
       const hOf = it => { const L = layout(ctx, it); return L.boxH + 2*L.padY; };
-      const top = H * (H / W > 1.6 ? .085 : .06), qGap = H * .06, gap = H * .007, bottom = H * .94;
-      const total = () => (q ? hOf(q) + qGap : 0) + ans.reduce((a, it) => a + hOf(it), 0) + gap * Math.max(0, ans.length - 1);
+      // pgap: espaço entre os parágrafos, em linhas (texto corrido); sem ele, as caixas ficam quase coladas
+      const top = H * (T.qTop && H / W > 1.6 ? T.qTop : H / W > 1.6 ? .085 : .06), qGap = H * (T.pgap ? .035 : .06), bottom = H * .94;
+      const gapOf = () => T.pgap && ans[0] ? layout(ctx, ans[0]).lh * T.pgap : H * .007;
+      let gap = gapOf();
+      const total = () => (gap = gapOf(), (q ? hOf(q) + qGap : 0) + ans.reduce((a, it) => a + hOf(it), 0) + gap * Math.max(0, ans.length - 1));
       for (let n = 0; n < 30 && top + total() > bottom; n++) sl.items.forEach(it => it.size = Math.max(.02, it.size * .95));
-      let y = top;
+      let y = top; total();
       if (q){ const h = hOf(q); q.y = (y + h/2) / H; y += h + qGap; }
       ans.forEach(it => { const h = hOf(it); it.y = (y + h/2) / H; y += h + gap; });
       sl.items.forEach(it => { if (it._pos != null) it.y = it._pos; delete it._pos; });
@@ -1956,7 +1967,7 @@
     if (T.sign && !wasSign && !sl.img) sl.bg = cardThemeDark ? '#000000' : '#ffffff';
     if (!T.sign && wasSign && sl.bg === '#ffffff') sl.bg = '#000000';
     // caixa de perguntas sem foto: fundo cinza, senão as caixas pretas somem no preto
-    if (T.q && !sl.img && sl.bg === '#000000') sl.bg = Q_BG; else if (!T.q && sl.bg === Q_BG) sl.bg = '#000000';
+    if (T.q && !sl.img && (sl.bg === '#000000' || Q_BGS.includes(sl.bg))) sl.bg = T.qbg || Q_BG; else if (!T.q && Q_BGS.includes(sl.bg)) sl.bg = '#000000';
     const bgL = sl.img ? 0.25 : lum(hexToRgb(sl.bg));
     // caixa de perguntas: o 1º texto vira o adesivo (a não ser que o roteiro diga [pergunta: não])
     const withQ = T.q && sl.items.length && !NO_Q.test(norm(sl.items[0].src?.pergunta || ''));
@@ -1966,7 +1977,8 @@
       Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
                           align:isQ ? 'center' : st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
-      if (isQ) it.q = true; else { delete it.q; delete it.qh; }
+      if (isQ){ it.q = true; if (!it.qh || Q_HEADS.includes(it.qh)){ if (T.qh) it.qh = T.qh; else delete it.qh; } }   // título padrão do modelo (o que a pessoa digitou fica)
+      else { delete it.q; delete it.qh; }
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
       if (T.cover){   // capa e páginas: degradê de branco para roxo ao longo da coluna (no lugar de trechos coloridos)
         Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' }); if (!isCover) it.font = T.body.font;
@@ -1978,7 +1990,7 @@
       }
       if (it.src) applyOpts(it, it.src);
     });
-    if (T.q) stackQ(sl); else stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
+    if (T.q) stackQ(sl, T); else stack(sl, T.cover && isCover ? 'bottom' : T.place, T.gap);
     if (T.cover) withDims(sl, () => {   // todos os blocos começam na mesma margem esquerda
       const m = isCover ? .1 : .115;
       sl.items.forEach(it => { const L = layout(ctx, it); it.x = (m * W + L.colW / 2) / W; });
@@ -2030,7 +2042,7 @@
     const spans = [], re = /\*([^*\n]+)\*|==([^=\n]+)==/g; let out = '', last = 0, m;
     while ((m = re.exec(text))){
       out += text.slice(last, m.index);
-      const t = m[1] ?? m[2]; spans.push({ s: out.length, e: out.length + t.length }); out += t; last = re.lastIndex;
+      const t = m[1] ?? m[2]; spans.push({ s: out.length, e: out.length + t.length, ...(m[2] != null ? { k:2 } : {}) }); out += t; last = re.lastIndex;
     }
     return { text: out + text.slice(last), spans };
   }
@@ -2057,7 +2069,7 @@
         const src = { ...t.o }; delete src.fundo; delete src.imagem; delete src.modelo; delete src.destaque;
         // *trecho* vira trecho colorido com a cor de destaque (nas fotos empilhadas, vira negrito)
         const mk = takeMarks(text), dc = colorOf(t.o.destaque || ''), acc = dc || T.accent || '#ffd60a';
-        const spans = mk.spans.map(z => T.boldMarks ? { ...z, b:true, ...(dc ? { c:dc } : {}) } : { ...z, c:acc });
+        const spans = mk.spans.map(({ k, ...z }) => T.boldMarks ? { ...z, b:true, ...(dc ? { c:dc } : {}) } : { ...z, c: k === 2 && T.accent2 && !dc ? T.accent2 : acc });
         return { ...baseItem(), text:mk.text, ...(spans.length ? { spans } : {}), ...(role ? { role, rkeep:1 } : {}),
                  ...(T.trio ? { band: Math.min(k, (T.np || 3) - 1) } : {}), ...(Object.keys(src).length ? { src } : {}) };
       });
@@ -2068,6 +2080,29 @@
 
   // ================= exemplos de roteiro =================
   const EXAMPLES = [
+    { name:'Caixinha com texto corrido', tpl:'caixinha2', text:
+`[modelo: caixinha + texto corrido]
+
+# Story 1
+Vale a pena começar um negócio sem ter dinheiro guardado?
+
+*Vale, mas não do jeito que vendem por aí* — a maioria dos conselhos ignora dois detalhes que fazem toda a diferença:
+
+==1. Não largue a renda que você já tem.== *Ela é o que compra o seu tempo para errar.* Quem começa desesperado aceita qualquer cliente, cobra pouco e desiste no terceiro mês.
+
+==2. Teste antes de gastar.== Venda para dez pessoas antes de abrir CNPJ, fazer logo ou alugar sala. *Se ninguém compra o simples, ninguém vai comprar o bonito.*
+
+Resumindo: comece pequeno, mas comece.
+
+# Story 2
+[pergunta: Pergunte o que quiser.]
+Como você organiza a sua semana?
+
+Eu já falei disso algumas vezes. ==Eu não organizo a semana, eu organizo a segunda-feira.== O resto se ajeita em volta dela.
+
+*Três blocos fixos:* trabalho profundo de manhã, reuniões depois do almoço e nada de celular depois das nove.
+
+==Parece pouco?== É exatamente por isso que funciona. *Sistema que exige força de vontade todo dia não dura uma semana.*`},
     { name:'Respondendo seguidores', tpl:'pergunta', text:
 `[modelo: caixa de perguntas]
 
@@ -2494,6 +2529,9 @@ Manda pra quem precisa ver isso` },
       } else if (T.cover){   // capa tech: foto + título com trecho roxo + subtítulo
         sl.img = sampleImg; sl.look = 'capa';
         sl.items = ['Uma ideia forte *muda tudo.*', 'E o mais curioso é *o que vem depois.*'].map(t => { const mk = takeMarks(t); return { ...baseItem(), text:mk.text, spans:mk.spans.map(z => ({ ...z, c:T.accent })) }; });
+      } else if (T.q && T.pgap){   // caixinha + texto corrido: fundo escuro, parágrafos com trechos em amarelo e vermelho
+        sl.items = ['Vale a pena começar um negócio sem dinheiro guardado?', '*Vale, mas com um cuidado:* comece pequeno e teste antes de gastar.', '==1. Não largue a renda que você tem.== Ela é o que te dá tempo.']
+          .map(t => { const mk = takeMarks(t); return { ...baseItem(), text:mk.text, spans:mk.spans.map(({ k, ...z }) => ({ ...z, c: k === 2 ? T.accent2 : T.accent })) }; });
       } else if (T.q){
         sl.img = sampleImg;
         sl.items = ['Treino de força todo dia? Ou não?', 'Com certeza', 'Um treino de 3x na semana bem feito vale mais do que 5x sem recuperar.']
@@ -2724,8 +2762,8 @@ REGRAS DO FORMATO
 1. A primeira linha é sempre "[modelo: ${key}]".
 2. Cada story começa com uma linha "# Story N".
 3. Logo abaixo do "# Story N", coloque "[imagem: ...]" com a sugestão da foto daquele story (e, se quiser, "| fundo: cor" para a cor de fundo quando não houver foto).
-4. Dentro de um story, cada bloco de texto é separado por UMA linha em branco. Um bloco pode ter mais de uma linha. Use no máximo ${T.q ? 7 : 3} blocos por story.
-5. ${T.q ? 'O primeiro bloco de cada story é a PERGUNTA de um seguidor (vai no adesivo "Faça qualquer pergunta"; até ~120 caracteres, escrita como um seguidor escreveria). Os blocos seguintes são a resposta, em frases curtas e diretas, cada uma na sua caixa. Para um bloco em caixa branca, coloque [cor: branco] na linha de cima dele' : 'O primeiro bloco curto de cada story vira título automaticamente; os demais viram texto de apoio'}.
+4. Dentro de um story, cada bloco de texto é separado por UMA linha em branco. Um bloco pode ter mais de uma linha. Use no máximo ${T.pgap ? 8 : T.q ? 7 : 3} blocos por story.
+5. ${T.pgap ? 'O primeiro bloco de cada story é a PERGUNTA de um seguidor (vai no adesivo da caixinha; até ~120 caracteres, escrita como um seguidor escreveria). Os blocos seguintes são a resposta em texto corrido: parágrafos de 1 a 4 frases, no máximo ~900 caracteres somando todos os parágrafos do story. Pode usar tópicos numerados (1., 2., 3.), um por parágrafo. Destaque as ideias principais: *entre asteriscos* fica amarelo e ==entre sinais de igual== fica vermelho (use os dois, sem exagero; ex.: ==1. Não são líquidos:== *é isso que protege o seu patrimônio.* E o resto da frase normal)' : T.q ? 'O primeiro bloco de cada story é a PERGUNTA de um seguidor (vai no adesivo "Faça qualquer pergunta"; até ~120 caracteres, escrita como um seguidor escreveria). Os blocos seguintes são a resposta, em frases curtas e diretas, cada uma na sua caixa. Para um bloco em caixa branca, coloque [cor: branco] na linha de cima dele' : 'O primeiro bloco curto de cada story vira título automaticamente; os demais viram texto de apoio'}.
 6. Opcional: para destacar um bloco, coloque logo acima dele uma linha entre colchetes com opções separadas por "|", por exemplo [cor: amarelo | tamanho: grande]. Opções permitidas:
    - fonte: clássico, leve, serifa, moderno, neon, máquina, forte
    - cor: branco, preto, vermelho, laranja, amarelo, verde, ciano, azul, roxo, rosa, marrom, cinza, dourado, ou #RRGGBB. Degradê: duas cores com ">" (ex.: rosa > laranja)
@@ -2735,7 +2773,7 @@ REGRAS DO FORMATO
    - posição: topo, meio, base
    - tamanho: pequeno, médio, grande, enorme
    Use essas opções com moderação: o estilo visual já cuida da aparência.
-   Para deixar algumas palavras de outra cor, coloque-as entre *asteriscos* (ex.: Nunca desista *do que importa*).
+   Para deixar algumas palavras de outra cor, coloque-as entre *asteriscos* (ex.: Nunca desista *do que importa*).${T.accent2 ? ' Para uma segunda cor de destaque, use ==sinais de igual== (ex.: ==Prestem atenção:== o resto da frase).' : ''}
 7. Textos fáceis de ler no celular: ${lim}. O primeiro story deve prender a atenção e o último deve ter uma chamada para ação.
 8. Não use markdown (sem **negrito**, sem listas com "-") e não escreva nada fora do roteiro.`;
   }
