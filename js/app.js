@@ -90,6 +90,11 @@
                   hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido, alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
                   alias:['icaro','icarodecarvalho','textocorrido','consultoria','caixinhatexto','respostalonga','caixinhacomtexto'],
                   title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'negrito', color:'#ffffff', align:'left', size:.031 } },
+    // igual ao anterior, mas com a letra Clássico (mais forte) no lugar do Negrito
+    caixinhaclassica: { name:'Caixinha + texto corrido 2',  q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qTop:.1, pgap:1,
+                  hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido (letra Clássico), alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
+                  alias:['textocorrido2','corrido2','icaro2','caixinhatexto2','textoclassico','corridoclassico'],
+                  title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'classico', color:'#ffffff', align:'left', size:.031 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
