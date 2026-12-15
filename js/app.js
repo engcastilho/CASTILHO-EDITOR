@@ -18,6 +18,7 @@
     legenda:  { label:'Legenda',  family:'Arial, Helvetica, "Segoe UI", sans-serif', weight:400, upper:false, spacing:0, lh:1.24, outline:true },
     tech:     { label:'Tech',     family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.006, lh:1.16 },
     techleve: { label:'Tech leve', family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.004, lh:1.1 },
+    leitura:  { label:'Leitura',  family:'Inter, "Segoe UI", Arial, sans-serif', weight:400, upper:false, spacing:0, lh:1.5 },
     negrito:  { label:'Negrito',  family:'Inter, "Segoe UI", Arial, sans-serif', weight:700, upper:false, spacing:-0.005, lh:1.3 },
     mono:     { label:'Máquina lisa', family:'"Courier Prime", "Courier New", monospace', weight:400, upper:false, spacing:0, lh:1.24 },
     jakarta:  { label:'Jakarta',  family:'"Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif', weight:500, upper:false, spacing:-0.005, lh:1.36 },
@@ -90,11 +91,11 @@
                   hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido, alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
                   alias:['icaro','icarodecarvalho','textocorrido','consultoria','caixinhatexto','respostalonga','caixinhacomtexto'],
                   title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'negrito', color:'#ffffff', align:'left', size:.031 } },
-    // igual ao anterior, mas com a letra Clássico (mais forte) no lugar do Negrito
-    caixinhaclassica: { name:'Caixinha + texto corrido 2',  q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qTop:.1, pgap:1,
-                  hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido (letra Clássico), alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
+    // adesivo largo, texto comum e só os destaques em negrito colorido
+    caixinhaclassica: { name:'Caixinha + texto corrido 2', q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qTop:.1, pgap:.75, markBold:true, qw:.9,
+                  hint:'resposta a uma pergunta da caixinha, em parágrafos curtos: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo, cujo título é o tema, ex.: [pergunta: Dúvidas sobre alimentação.]); depois vêm parágrafos de 1 a 2 frases em letra comum, alternando com frases inteiras de destaque em negrito: ==entre sinais de igual== fica vermelho (a frase de impacto) e *entre asteriscos* fica amarelo (a conclusão)',
                   alias:['textocorrido2','corrido2','icaro2','caixinhatexto2','textoclassico','corridoclassico'],
-                  title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'classico', color:'#ffffff', align:'left', size:.031 } },
+                  title:{ font:'negrito', color:'#ee1b6c', size:.031 }, body:{ font:'leitura', color:'#ffffff', align:'left', size:.03 } },
     manchete:   { name:'Manchete', hint:'estilo notícia: manchete curta + explicação', place:'bottom', gap:.02,
                   title:{ font:'forte', color:'#ffffff', bg:1, shape:'faixa', align:'left', size:.062 }, body:{ font:'serifa', color:'#ffffff', align:'left', size:.046 } },
   };
@@ -220,7 +221,7 @@
       c.font = fontStr(f, fs); return w * sq;
     };
     // adesivo de pergunta: cartão branco com faixa de título; tudo proporcional ao tamanho da letra (a pinça aumenta o adesivo inteiro)
-    const qW = it.q ? Math.min(fs * 22.8, W * .96) : 0, qPad = fs * 1.15;
+    const qW = it.q ? (it.qw ? W * it.qw : Math.min(fs * 22.8, W * .96)) : 0, qPad = fs * 1.15;
     const maxW = it.q ? qW - 2*qPad : W * (it.mw || MAXW), lines = [], starts = [];   // starts = posição de cada linha no texto (para as cores por trecho)
     const text = f.upper ? it.text.toUpperCase() : it.text;
     let pos = 0; const ends = [];                     // ends = linha é a última do parágrafo (no justificado ela não estica)
@@ -1410,6 +1411,7 @@
   };
   // cartão/destaque: ao trocar o fundo, o texto padrão acompanha (preto no claro, branco no escuro)
   const SIGN_TEXT = ['#0f0f0f', '#ffffff', '#000000'];
+  const BG_TEXT_SWAP = [['#ffffff', ['#000000', '#0f0f0f']], ['#ffc83d', ['#c98500']], ['#ffd60a', ['#b98f00']], ['#ffcc00', ['#b38f00']]];
   function setBgQuiet(sl, c){
     sl.bg = c;
     if (sl.look === 'revista'){   // revista: cada papel (título, explicação, assinatura) pega a cor do tema
@@ -1417,7 +1419,18 @@
       sl.items.forEach(it => { const r = REV_ROLE[it.role]; if (r && REV_KNOWN.includes(it.color) && !it.color2) it.color = P[r.col]; });
       return;
     }
-    if (!sl.card && !sl.sign) return;
+    if (!sl.card && !sl.sign){   // story comum sem foto: texto branco vira preto no fundo claro (e preto vira branco no escuro)
+      if (sl.img) return;
+      // pares [cor no fundo escuro, cor no fundo claro]: branco ↔ preto, amarelo claro ↔ amarelo escuro (senão some no branco)
+      const dark = lum(hexToRgb(c)) < .5;
+      const swap = v => { if (!v) return v; const l = v.toLowerCase(); for (const [d, b] of BG_TEXT_SWAP){ if (dark && b.includes(l)) return d; if (!dark && l === d) return b[0]; } return v; };
+      sl.items.forEach(it => {
+        if (it.q || it.bg || it.color2) return;   // adesivo de pergunta e textos com caixa ou degradê ficam como estão
+        it.color = swap(it.color);
+        it.spans?.forEach(z => { z.c = swap(z.c); });
+      });
+      return;
+    }
     const dark = lum(hexToRgb(c)) < .5, t = sl.card ? postTheme(sl).text : dark ? '#ffffff' : '#0f0f0f';
     const known = sl.card ? POST_TEXT : SIGN_TEXT;
     if (sl.sign && sl.img) return;
@@ -1804,6 +1817,25 @@
   $('#alignBtn').onclick = () => { const o = ['center','left','right','justify']; editing.align = o[(o.indexOf(editing.align)+1) % 4]; syncEditor(); };
   $('#qhIn').addEventListener('input', e => { if (editing?.q){ editing.qh = e.target.value; render(); } });
   $('#qhIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); ta.focus(); } });
+  // caixinhas de pergunta: a mesma cor (e o mesmo título) em todas as do carrossel, de uma vez
+  const Q_COLORS = ['#ee1b6c', '#f2424e', '#ff7a00', '#f5b400', '#1f9d55', '#0a84ff', '#8a3ab9', '#34373d', '#000000'];
+  const eachQ = fn => slides.forEach(sl => sl.items.forEach(it => { if (it.q) fn(it); }));
+  function setAllQColor(c){
+    let n = 0; eachQ(it => { it.color = c; it.color2 = null; n++; });
+    syncEditor(false); render(); buildStrip();
+    toast(n > 1 ? `Cor aplicada nas ${n} caixinhas` : 'Cor da caixinha trocada');
+  }
+  $('#qColors').innerHTML = Q_COLORS.map(c => `<button class="qsw" data-qc="${c}" style="background:${c}" title="${c}"></button>`).join('');
+  $('#qColors').addEventListener('pointerdown', e => e.preventDefault());   // não tira o foco do texto
+  $('#qColors').onclick = e => { const b = e.target.closest('[data-qc]'); if (b && editing?.q) setAllQColor(b.dataset.qc); };
+  $('#qcPick').addEventListener('change', e => { if (editing?.q) setAllQColor(e.target.value); });
+  $('#qhAll').addEventListener('pointerdown', e => e.preventDefault());
+  $('#qhAll').onclick = () => {
+    if (!editing?.q) return;
+    const t = editing.qh || Q_HEAD; let n = 0;
+    eachQ(it => { it.qh = t; n++; });
+    render(); buildStrip(); toast(n > 1 ? `Título aplicado nas ${n} caixinhas` : 'Só há esta caixinha');
+  };
   $('#bgBtn').onclick = () => { editing.bg = (editing.bg + 1) % 3; syncEditor(); };
   $('#shapeBtn').onclick = () => { editing.shape = SHAPES[(SHAPES.indexOf(editing.shape || 'linhas') + 1) % 3]; syncEditor(); };
   $('#size').oninput = e => { editing.size = +e.target.value; syncEditor(false); };
@@ -1855,6 +1887,8 @@
     $('#bgBtn').firstElementChild.className = 'bgicon m' + it.bg;
     $('#shapeBtn').hidden = !it.bg || !!it.q; $('#shapeBtn').innerHTML = shapeSVG(it.shape || 'linhas');
     $('#bgBtn').hidden = $('#gradBtn').hidden = !!it.q;
+    $('#qcRow').hidden = !it.q;
+    if (it.q){ $$('#qColors .qsw').forEach(b => b.classList.toggle('on', b.dataset.qc === it.color)); $('#qcPick').value = /^#[0-9a-f]{6}$/i.test(it.color) ? it.color : '#ee1b6c'; }
     $('#qhRow').hidden = !it.q; if (it.q && document.activeElement !== $('#qhIn')) $('#qhIn').value = it.qh || Q_HEAD;
     $('#size').value = it.size;
     layoutTA(); render();
@@ -2073,8 +2107,8 @@
       Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
                           align:isQ ? 'center' : st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
-      if (isQ){ it.q = true; if (!it.qh || Q_HEADS.includes(it.qh)){ if (T.qh) it.qh = T.qh; else delete it.qh; } }   // título padrão do modelo (o que a pessoa digitou fica)
-      else { delete it.q; delete it.qh; }
+      if (isQ){ it.q = true; if (T.qw) it.qw = T.qw; else delete it.qw; if (!it.qh || Q_HEADS.includes(it.qh)){ if (T.qh) it.qh = T.qh; else delete it.qh; } }   // título padrão do modelo (o que a pessoa digitou fica)
+      else { delete it.q; delete it.qh; delete it.qw; }
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
       if (T.cover){   // capa e páginas: degradê de branco para roxo ao longo da coluna (no lugar de trechos coloridos)
         Object.assign(it, { color:'#ffffff', color2:T.accent, gdir:'h' }); if (!isCover) it.font = T.body.font;
@@ -2165,7 +2199,7 @@
         const src = { ...t.o }; delete src.fundo; delete src.imagem; delete src.modelo; delete src.destaque;
         // *trecho* vira trecho colorido com a cor de destaque (nas fotos empilhadas, vira negrito)
         const mk = takeMarks(text), dc = colorOf(t.o.destaque || ''), acc = dc || T.accent || '#ffd60a';
-        const spans = mk.spans.map(({ k, ...z }) => T.boldMarks ? { ...z, b:true, ...(dc ? { c:dc } : {}) } : { ...z, c: k === 2 && T.accent2 && !dc ? T.accent2 : acc });
+        const spans = mk.spans.map(({ k, ...z }) => T.boldMarks ? { ...z, b:true, ...(dc ? { c:dc } : {}) } : { ...z, c: k === 2 && T.accent2 && !dc ? T.accent2 : acc, ...(T.markBold ? { b:true } : {}) });
         return { ...baseItem(), text:mk.text, ...(spans.length ? { spans } : {}), ...(role ? { role, rkeep:1 } : {}),
                  ...(T.trio ? { band: Math.min(k, (T.np || 3) - 1) } : {}), ...(Object.keys(src).length ? { src } : {}) };
       });
@@ -2176,6 +2210,62 @@
 
   // ================= exemplos de roteiro =================
   const EXAMPLES = [
+    { name:'Dúvidas da caixinha (texto corrido 2)', tpl:'caixinhaclassica', text:
+`[modelo: caixinha + texto corrido 2]
+
+# Story 1
+[pergunta: Dúvidas sobre Mounjaro e alimentação.]
+Quem usa Mounjaro precisa fazer dieta?
+
+Sim. O medicamento auxilia no controle do apetite, mas isso não substitui uma alimentação equilibrada.
+
+==Comer menos não significa comer melhor.==
+
+Uma alimentação inadequada pode contribuir para a perda de massa muscular e deficiências nutricionais.
+
+*O objetivo não é simplesmente pesar menos, mas emagrecer com saúde.*
+
+# Story 2
+[pergunta: Dúvidas sobre Mounjaro e alimentação.]
+Mounjaro faz perder massa muscular?
+
+Durante o emagrecimento, existe a possibilidade de perder massa muscular.
+
+==Uma restrição alimentar excessiva pode agravar esse problema.==
+
+Três estratégias ajudam a preservar seus músculos:
+
+*1. Consumo adequado de proteínas.*
+
+*2. Treinamento de força.*
+
+*3. Déficit calórico planejado.*
+
+# Story 3
+[pergunta: Dúvidas sobre Mounjaro e alimentação.]
+Preciso cortar o carboidrato?
+
+Não. Você não precisa abandonar o arroz, o pão ou a batata.
+
+==O carboidrato não é o vilão do emagrecimento.==
+
+O que precisamos avaliar é a quantidade, a qualidade e a distribuição dos alimentos.
+
+*Uma dieta eficiente também precisa ser sustentável.*
+
+# Story 4
+[pergunta: Dúvidas sobre Mounjaro e alimentação.]
+Por que preciso de acompanhamento nutricional?
+
+Porque existe uma grande diferença entre perder peso e emagrecer com saúde.
+
+==O medicamento não garante que você esteja consumindo todos os nutrientes necessários.==
+
+*O medicamento é uma ferramenta. A nutrição faz parte da estratégia.*
+
+Quer emagrecer com saúde e acompanhamento individualizado?
+
+*Me chame no direct.*`},
     { name:'Caixinha com texto corrido', tpl:'caixinha2', text:
 `[modelo: caixinha + texto corrido]
 
@@ -2703,6 +2793,44 @@ Manda pra quem precisa ver isso` },
     const tema = $('#pTema').value.trim() || '[ESCREVA AQUI O TEMA]';
     const qtd = $('#pQtd').value || 7, tom = $('#pTom').value.trim(), key = $('#pTpl').value, T = TEMPLATES[key];
     const lim = T.long ? 'até ~250 caracteres por bloco (parágrafos de 2 a 4 frases)' : 'no máximo ~120 caracteres por bloco';
+    // caixinha + texto corrido (1 e 2): o adesivo com o tema, a pergunta do seguidor e a resposta em parágrafos curtos com destaques
+    if (T.pgap) return `Crie um roteiro de Stories do Instagram no formato "respondendo dúvidas da caixinha" sobre: ${tema}
+Quantidade: ${qtd} stories (uma pergunta de seguidor por story).${tom ? `\nTom: ${tom}.` : ''}
+Estilo visual: ${T.name}.
+
+Responda SOMENTE com o roteiro, dentro de um bloco de código, seguindo EXATAMENTE o formato abaixo (ele será lido automaticamente por um programa):
+
+[modelo: ${key}]
+
+# Story 1
+[pergunta: Dúvidas sobre (tema).]
+Pergunta do seguidor, curta, como ele escreveria?
+
+Resposta direta em 1 ou 2 frases.
+
+==Frase de impacto que corrige um erro comum.==
+
+Explicação curta em 1 ou 2 frases.
+
+*Conclusão ou orientação principal.*
+
+# Story 2
+[pergunta: Dúvidas sobre (tema).]
+...
+
+REGRAS DO FORMATO
+1. A primeira linha é sempre "[modelo: ${key}]".
+2. Cada story começa com uma linha "# Story N".
+3. Logo abaixo do "# Story N" vem a linha "[pergunta: ...]" com o TÍTULO DO ADESIVO: o tema das dúvidas, curto (até ~45 caracteres), terminando com ponto, igual em todos os stories (ex.: [pergunta: Dúvidas sobre alimentação.]).
+4. A linha seguinte é a PERGUNTA do seguidor (até ~80 caracteres, termina com "?"). Ela aparece dentro do adesivo, então não escreva "Pergunta:" antes.
+5. Depois vem a resposta, em blocos separados por UMA linha em branco. Cada bloco tem 1 ou 2 frases (até ~180 caracteres). De 3 a 7 blocos por story; no total, no máximo ~650 caracteres de resposta por story.
+6. Destaques (sempre uma frase ou um bloco inteiro, nunca palavras soltas):
+   - ==entre sinais de igual== fica VERMELHO: a frase de impacto, o alerta ou o erro comum. Use 1 por story.
+   - *entre asteriscos* fica AMARELO: a conclusão, a orientação principal ou os itens de uma lista. Use pelo menos 1 por story.
+   - Os outros blocos ficam em letra branca normal, sem marcação.
+7. Listas: um item por bloco, numerado e destacado em amarelo (ex.: *1. Faça refeições menores.*), depois de um bloco que apresenta a lista (ex.: Algumas estratégias podem ajudar:).
+8. O último story fecha com uma chamada para ação (ex.: *Me chame no direct.*).
+9. Não use markdown (sem **negrito**, sem listas com "-"), sem hashtags, sem emojis, sem linhas [imagem: ...] e não escreva nada fora do roteiro.`;
     if (T.sign) return `Crie uma sequência de frases para o feed do Instagram sobre: ${tema}
 Quantidade: ${qtd} cards (um carrossel em que cada card tem UMA frase forte).${tom ? `
 Tom: ${tom}.` : ''}
