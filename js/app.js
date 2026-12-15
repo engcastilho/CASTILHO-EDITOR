@@ -86,7 +86,7 @@
                   hint:'resposta a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo "Faça qualquer pergunta"); os outros textos são a resposta, em blocos curtos dentro de caixas',
                   alias:['caixadepergunta','caixinha','perguntas','pergunta','perguntaeresposta','qa','duvidas'],
                   title:{ font:'leve', color:'#34373d', size:.036 }, body:{ font:'mono', color:'#000000', bg:1, shape:'bloco', size:.046 } },
-    caixinha2:  { name:'Caixinha + texto corrido', q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qbg:'#161616', qTop:.1, pgap:1,
+    caixinha2:  { name:'Caixinha + texto corrido', q:true, accent:'#ffc83d', accent2:'#ff3b5c', qh:'Consultoria grátis.', qTop:.1, pgap:1,
                   hint:'resposta longa a uma pergunta da caixinha: o 1º texto de cada story é a pergunta do seguidor (vai no adesivo); depois vêm parágrafos de texto corrido, alinhados à esquerda, com trechos importantes entre *asteriscos* (ficam amarelos) e ==sinais de igual== (ficam vermelhos), e tópicos numerados quando fizer sentido',
                   alias:['icaro','icarodecarvalho','textocorrido','consultoria','caixinhatexto','respostalonga','caixinhacomtexto'],
                   title:{ font:'leve', color:'#ee1b6c', size:.031 }, body:{ font:'negrito', color:'#ffffff', align:'left', size:.031 } },
@@ -1966,8 +1966,7 @@
     const wasSign = sl.sign; sl.sign = !!T.sign;
     if (T.sign && !wasSign && !sl.img) sl.bg = cardThemeDark ? '#000000' : '#ffffff';
     if (!T.sign && wasSign && sl.bg === '#ffffff') sl.bg = '#000000';
-    // caixa de perguntas sem foto: fundo cinza, senão as caixas pretas somem no preto
-    if (T.q && !sl.img && (sl.bg === '#000000' || Q_BGS.includes(sl.bg))) sl.bg = T.qbg || Q_BG; else if (!T.q && Q_BGS.includes(sl.bg)) sl.bg = '#000000';
+    if (!sl.img && Q_BGS.includes(sl.bg)) sl.bg = '#000000';   // modelos de pergunta: fundo preto (stories antigos com o cinza também viram preto)
     const bgL = sl.img ? 0.25 : lum(hexToRgb(sl.bg));
     // caixa de perguntas: o 1º texto vira o adesivo (a não ser que o roteiro diga [pergunta: não])
     const withQ = T.q && sl.items.length && !NO_Q.test(norm(sl.items[0].src?.pergunta || ''));
