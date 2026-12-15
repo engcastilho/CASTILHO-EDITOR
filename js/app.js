@@ -239,7 +239,18 @@
     jus.forEach((j, i) => { if (j) widths[i] = colW; });
     const base = (lh - (asc+desc))/2 + asc;
     if (it.q){
-      const Q = { w:qW, hdr:fs * 2.5, padT:fs * .95, padB:fs * 1.15, r:fs * .8, hfs:fs * .8 };
+      // título da faixa: quebra em até 3 linhas centralizadas (ex.: "Curiosidades. Dúvidas. Questões. Perguntas.")
+      const hfs = fs * .72, hlh = hfs * 1.3, hl = [];
+      const ls0 = c.letterSpacing; if ('letterSpacing' in c) c.letterSpacing = '0px';
+      c.font = `600 ${hfs}px ${POST_FONT}`;
+      let hc = '';
+      for (const w of (it.qh || Q_HEAD).split(/\s+/).filter(Boolean)){
+        const t = hc ? hc + ' ' + w : w;
+        if (hc && c.measureText(t).width > qW - 2*qPad) { hl.push(hc); hc = w; } else hc = t;
+      }
+      hl.push(hc); if (hl.length > 3) hl.splice(2, hl.length - 2, hl.slice(2).join(' '));
+      c.font = fontStr(f, fs); if ('letterSpacing' in c) c.letterSpacing = ls0;
+      const Q = { w:qW, hdr:fs * 1.25 + hl.length * hlh, padT:fs * .95, padB:fs * 1.15, r:fs * .8, hfs, hlh, hl };
       Q.h = Q.hdr + Q.padT + lines.length * lh + Q.padB;
       return { lines, starts, ends, jus, widths, fs, lh, boxW, colW:maxW, boxH:Q.h, mw, sq, bw, padX:qPad, padY:0, base, q:Q };
     }
@@ -249,8 +260,9 @@
   // s = pixels reais por unidade lógica (sombras não seguem a transformação do canvas)
   function drawItem(c, it, px, py, rot, s){
     const f = FONTS[it.font] || FONTS.classico, L = layout(c, it), P = palette(it);
-    const xFor = w => it.align === 'left' || it.align === 'justify' ? -L.colW/2 : it.align === 'right' ? L.colW/2 - w : -w/2;
-    const Q = L.q, top = Q ? -Q.h/2 + Q.hdr + Q.padT : -L.boxH/2;
+    const Q = L.q;
+    const xFor = w => Q ? -w/2 : it.align === 'left' || it.align === 'justify' ? -L.colW/2 : it.align === 'right' ? L.colW/2 - w : -w/2;
+    const top = Q ? -Q.h/2 + Q.hdr + Q.padT : -L.boxH/2;
     c.save(); c.translate(px, py); c.rotate(rot);
     if (Q) drawQCard(c, it, L, f, s);
     else if (P.bgc && L.lines.some(l => l.trim())){
@@ -307,9 +319,10 @@
     c.restore();
     c.save();
     if ('letterSpacing' in c) c.letterSpacing = '0px';
-    c.font = `500 ${Q.hfs}px ${POST_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `600 ${Q.hfs}px ${POST_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = lum(hexToRgb(it.color)) > .6 ? Q_TEXT : '#ffffff';
-    c.fillText(it.qh || Q_HEAD, 0, y0 + Q.hdr/2, Q.w - 2*L.padX);
+    const hy = y0 + Q.hdr/2 - (Q.hl.length - 1) * Q.hlh / 2;
+    Q.hl.forEach((t, i) => c.fillText(t, 0, hy + i * Q.hlh, Q.w - 2*L.padX));
     c.restore();
     c.font = fontStr(f, L.fs);
     if ('letterSpacing' in c) c.letterSpacing = (f.spacing * L.fs) + 'px';
@@ -1354,7 +1367,7 @@
     return b;
   }
   $('#addQBtn').onclick = () => {
-    const sl = S(), it = { ...baseItem(), q:true, font:'leve', color:'#34373d', size:.036, align:'left', x:.5 };
+    const sl = S(), it = { ...baseItem(), q:true, font:'leve', color:'#34373d', size:.036, align:'center', x:.5 };
     it.text = ' '; const h = layout(ctx, it).boxH; it.text = '';
     it.y = clamp((H * (H / W > 1.6 ? .085 : .06) + h/2) / H, .05, .5);
     sl.items.push(it); openEditor(it);
@@ -1732,7 +1745,7 @@
     $('#gradBtn').classList.toggle('on', grad); $('#gradRow').hidden = !grad;
     $$('.slot').forEach(b => { const k = +b.dataset.slot; b.classList.toggle('on', k === editSlot); b.querySelector('i').style.background = k ? (it.color2 || '#fff') : it.color; });
     $('#dirBtn').textContent = it.gdir === 'v' ? '↕ Vertical' : '↔ Horizontal';
-    $('#alignBtn').innerHTML = alignSVG(it.align);
+    $('#alignBtn').innerHTML = alignSVG(it.align); $('#alignBtn').hidden = !!it.q;   // adesivo de pergunta: sempre centralizado
     $('#alignBtn').title = 'Alinhamento: ' + ({ center:'centralizado', left:'à esquerda', right:'à direita', justify:'justificado' }[it.align] || '') + ' (toque para trocar)';
     $('#bgBtn').firstElementChild.className = 'bgicon m' + it.bg;
     $('#shapeBtn').hidden = !it.bg || !!it.q; $('#shapeBtn').innerHTML = shapeSVG(it.shape || 'linhas');
@@ -1750,7 +1763,7 @@
     const width = ta.value.trim() || it.q ? (L.colW + 2*L.padX) * k + 3 : (MAXW*W + 2*L.padX) * k;
     Object.assign(ta.style, {
       fontFamily: f.family, fontWeight: f.weight, fontStyle: f.style || 'normal', fontSize: fs + 'px', lineHeight: (fs*f.lh) + 'px',
-      letterSpacing: (f.spacing*fs) + 'px', textTransform: f.upper ? 'uppercase' : 'none', textAlign: it.align,
+      letterSpacing: (f.spacing*fs) + 'px', textTransform: f.upper ? 'uppercase' : 'none', textAlign: it.q ? 'center' : it.align,
       // no adesivo de pergunta, o texto começa embaixo da faixa do título
       padding: L.q ? `${(L.q.hdr + L.q.padT)*k}px ${L.padX*k}px ${L.q.padB*k}px` : `${L.padY*k}px ${L.padX*k}px`,
       width: width + 'px', caretColor: L.q ? Q_TEXT : fill,
@@ -1951,7 +1964,7 @@
       const isQ = withQ && i === 0;
       const st = T.q ? (isQ ? T.title : T.body) : T[roleOf(sl.items, i)];
       Object.assign(it, { font:st.font, color:st.color, color2:st.color2 || null, gdir:'h', bg:st.bg || 0, shape:st.shape || 'linhas',
-                          align:isQ ? 'left' : st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
+                          align:isQ ? 'center' : st.align || 'center', size:sizeFor(st.size, it.text), rot:0, x:.5 });
       delete it.mw;
       if (isQ) it.q = true; else { delete it.q; delete it.qh; }
       if (T.cover) Object.assign(it, { mw: isCover ? .8 : .77, size: !isCover ? T.body.size : roleOf(sl.items, i) === 'body' ? .026 : it.size });
